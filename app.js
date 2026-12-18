@@ -118,7 +118,7 @@ let cakeBuilderToppers = new Set();
 /* --------------------------------------------------------------------------
    Pantalla de carga (Loading Overlay)
    -------------------------------------------------------------------------- */
-function showLoading(message = "Cargando...") {
+function showLoading(message = "Cargando Dulce Club...") {
     const el = document.getElementById("loading-overlay");
     const txt = document.getElementById("loading-text");
     if (txt) txt.textContent = message;
@@ -2059,8 +2059,10 @@ document.addEventListener("click", (e) => {
     if (!link) return;
     const href = link.getAttribute("href") || "";
     if (href.startsWith("http") || href.startsWith("#") || link.target === "_blank") return;
-    if (href.includes("nosotros.html") || href.includes("index.html")) {
-        showLoading("Cargando página...");
+    if (href.includes("nosotros.html")) {
+        showLoading("Cargando Nosotros...");
+    } else if (href.includes("index.html")) {
+        showLoading("Cargando Inicio...");
     }
 });
 
@@ -2590,7 +2592,7 @@ document.getElementById("brand-logo")?.addEventListener("click", () => {
 });
 
 async function initApp() {
-    showLoading(activeCanvasPage === "nosotros" ? "Cargando historia..." : "Preparando Dulce Club...");
+    showLoading(activeCanvasPage === "nosotros" ? "Cargando Nosotros..." : "Cargando Dulce Club...");
     ensureLiveBlankButton();
     initTreatRain();
     await loadStateFromSupabase();

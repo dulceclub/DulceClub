@@ -10,12 +10,31 @@
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="nosotros">
-    <!-- Pantalla de carga sutil -->
+    <!-- Pantalla de carga con bowl y batidor -->
     <div class="loading-overlay" id="loading-overlay" aria-live="polite" aria-busy="true">
         <div class="loading-card">
-            <img src="LogoDulce.png" alt="Dulce Club" class="loading-logo" />
-            <div class="loading-spinner" aria-hidden="true"></div>
-            <p class="loading-text" id="loading-text">Cargando historia...</p>
+            <svg class="loading-bowl-svg" viewBox="0 0 120 120" width="118" height="118" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <!-- Batidor (capa que se mueve) -->
+                <g class="whisk-arm">
+                    <path d="M60 12 L60 54" stroke="#7c4d32" stroke-width="6" stroke-linecap="round"/>
+                    <ellipse cx="60" cy="68" rx="14" ry="18" fill="none" stroke="#8d6e63" stroke-width="3"/>
+                    <ellipse cx="60" cy="68" rx="7" ry="18" fill="none" stroke="#8d6e63" stroke-width="2.5"/>
+                    <path d="M60 50 L60 86" stroke="#8d6e63" stroke-width="2.5"/>
+                </g>
+
+                <!-- Gotitas / salpicadura sutil -->
+                <circle class="batter-drop drop-1" cx="28" cy="46" r="3" fill="#f3dedb"/>
+                <circle class="batter-drop drop-2" cx="92" cy="42" r="2.5" fill="#e5c6c2"/>
+
+                <!-- Mezcla / crema -->
+                <path class="batter-wave" d="M21 68 Q60 56 99 68 L96 78 L24 78 Z" fill="#f3dedb"/>
+
+                <!-- Bowl (capa fija adelante) -->
+                <path d="M18 68 Q18 106 60 106 Q102 106 102 68 Z" fill="#7c4d32"/>
+                <ellipse cx="60" cy="68" rx="42" ry="6" fill="#5e3a25"/>
+                <path d="M30 78 Q32 95 45 99" fill="none" stroke="#a67255" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+            </svg>
+            <p class="loading-text" id="loading-text">Cargando Nosotros...</p>
         </div>
     </div>
 
