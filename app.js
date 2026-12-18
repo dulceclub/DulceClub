@@ -106,7 +106,7 @@ let isLiveEditorActive = false;
 let draggedSectionId = null;
 let activeCanvasPage = document.body.dataset.page === "nosotros" ? "nosotros" : "index";
 let selectedStoryItemId = null;
-let syncTimer = null;
+let hasUnsavedCanvasChanges = false;
 const carouselIndices = {};
 
 // Estado temporal del modal de "Hacé tu propia torta"
@@ -114,6 +114,35 @@ let activeCakeProductId = null;
 let cakeBuilderTiers = 1;
 let cakeBuilderFillings = new Set();
 let cakeBuilderToppers = new Set();
+
+/* --------------------------------------------------------------------------
+   Control de cambios pendientes del lienzo (guardado manual)
+   -------------------------------------------------------------------------- */
+function markCanvasDirty() {
+    hasUnsavedCanvasChanges = true;
+    const saveBtn = document.getElementById("save-canvas-btn");
+    if (saveBtn) {
+        saveBtn.classList.remove("hidden");
+        saveBtn.textContent = "Guardar lienzo *";
+    }
+    const storySaveBtn = document.getElementById("story-save-canvas-btn");
+    if (storySaveBtn) {
+        storySaveBtn.textContent = "Guardar lienzo *";
+    }
+}
+
+function clearCanvasDirty() {
+    hasUnsavedCanvasChanges = false;
+    const saveBtn = document.getElementById("save-canvas-btn");
+    if (saveBtn) {
+        saveBtn.textContent = "Guardar lienzo";
+        saveBtn.classList.add("hidden");
+    }
+    const storySaveBtn = document.getElementById("story-save-canvas-btn");
+    if (storySaveBtn) {
+        storySaveBtn.textContent = "Guardar lienzo";
+    }
+}
 
 /* --------------------------------------------------------------------------
    Pantalla de carga (Loading Overlay)
@@ -134,7 +163,7 @@ function hideLoading(delayMs = 140) {
 }
 
 /* --------------------------------------------------------------------------
-   Utilidades de almacenamiento local (Carrito + Respaldo de opciones nuevas)
+   Utilidades de almacenamiento local
    -------------------------------------------------------------------------- */
 function loadCartFromStorage() {
     try {
@@ -418,7 +447,6 @@ async function syncAllToSupabase() {
     if (!sb || !isAdminAuthenticated) return false;
     showLoading("Guardando cambios...");
     try {
-        // 1. Configuración general
         const cfgPayload = {
             id: 1,
             brand_name: state.config.brandName,
@@ -437,7 +465,6 @@ async function syncAllToSupabase() {
         }
         if (cfgErr) throw cfgErr;
 
-        // 2. Categorías
         const { data: existingCats } = await sb.from("categories").select("id,name");
         const currentCatNames = new Set(state.categories);
 
@@ -457,7 +484,6 @@ async function syncAllToSupabase() {
         const { data: refreshedCats } = await sb.from("categories").select("id,name");
         categoryIdByName = new Map((refreshedCats || []).map((c) => [c.name, c.id]));
 
-        // 3. Productos
         const { data: existingProds } = await sb.from("products").select("id");
         const keepProdIds = new Set();
         for (const p of state.products) {
@@ -507,7 +533,6 @@ async function syncAllToSupabase() {
         }
         saveExtrasFallback();
 
-        // 4. Banners
         const { data: existingBanners } = await sb.from("banners").select("id");
         const keepBannerIds = new Set();
         for (let i = 0; i < state.banners.length; i++) {
@@ -535,7 +560,6 @@ async function syncAllToSupabase() {
             }
         }
 
-        // 5. Layout sections
         const { data: existingSecs } = await sb.from("layout_sections").select("id");
         const keepSecIds = new Set(state.layout.sections.map((s) => s.id));
         const secUpserts = state.layout.sections.map((s, idx) => ({
@@ -561,7 +585,6 @@ async function syncAllToSupabase() {
             }
         }
 
-        // 6. Recuadros flotantes
         const { data: existingBlks } = await sb.from("custom_blocks").select("id");
         const keepBlkIds = new Set(state.customBlocks.map((b) => b.id));
         if (state.customBlocks.length) {
@@ -587,7 +610,6 @@ async function syncAllToSupabase() {
             }
         }
 
-        // 7. Lienzos libres (index y nosotros)
         const { data: existingCanvas } = await sb.from("canvas_items").select("id");
         const allCanvasItems = [
             ...(state.pageCanvases.index || []).map((it) => ({ ...it, page_key: "index" })),
@@ -616,6 +638,7 @@ async function syncAllToSupabase() {
             }
         }
 
+        clearCanvasDirty();
         return true;
     } catch (err) {
         console.error("Error guardando en Supabase:", err);
@@ -626,14 +649,12 @@ async function syncAllToSupabase() {
     }
 }
 
+/* Ahora saveState() NO sube a Supabase automáticamente: solo marca cambios pendientes */
 function saveState() {
     saveCartToStorage();
     saveExtrasFallback();
     if (!isAdminAuthenticated || !sb) return true;
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-        syncAllToSupabase();
-    }, 350);
+    markCanvasDirty();
     return true;
 }
 
@@ -668,9 +689,6 @@ function getInstagramHandle(url) {
     return last.startsWith("@") ? last : `@${last}`;
 }
 
-/* --------------------------------------------------------------------------
-   Soporte táctil SWIPE para carruseles (banners y productos)
-   -------------------------------------------------------------------------- */
 function attachSwipeListener(element, onPrev, onNext) {
     if (!element) return;
     let startX = 0;
@@ -950,7 +968,6 @@ function renderCatalog() {
         `;
     }).join("");
 
-    // Vincular gesto táctil swipe a cada carrusel de producto
     listEl.querySelectorAll(".carousel[data-carousel-id]").forEach((carEl) => {
         const id = carEl.dataset.carouselId;
         attachSwipeListener(
@@ -961,9 +978,6 @@ function renderCatalog() {
     });
 }
 
-/* --------------------------------------------------------------------------
-   Personalizador de Tortas ("Hacé tu propia torta")
-   -------------------------------------------------------------------------- */
 function openCakeBuilder(prodId) {
     const prod = state.products.find((p) => String(p.id) === String(prodId));
     if (!prod) return;
@@ -1084,9 +1098,6 @@ function renderAdminCakeOptions() {
     }
 }
 
-/* --------------------------------------------------------------------------
-   Carrito
-   -------------------------------------------------------------------------- */
 function renderCart() {
     const itemsEl = document.getElementById("cart-items");
     const totalEl = document.getElementById("cart-total-amount");
@@ -1241,9 +1252,6 @@ function renderAdminProducts() {
     }).join("");
 }
 
-/* --------------------------------------------------------------------------
-   Lienzo libre (solo para nosotros.html y solo editable por admin)
-   -------------------------------------------------------------------------- */
 function getCanvasItems(pageKey = activeCanvasPage) {
     if (!state.pageCanvases[pageKey]) state.pageCanvases[pageKey] = [];
     return state.pageCanvases[pageKey];
@@ -1312,7 +1320,7 @@ function renderPageCanvases() {
                 if (canEdit) {
                     txt.addEventListener("input", () => {
                         item.text = txt.textContent;
-                        saveState();
+                        markCanvasDirty();
                         if (item.id === selectedStoryItemId) {
                             const ta = document.getElementById("story-item-text");
                             if (ta) ta.value = item.text;
@@ -1358,7 +1366,7 @@ function renderPageCanvases() {
                 const onUp = () => {
                     window.removeEventListener("pointermove", onMove);
                     window.removeEventListener("pointerup", onUp);
-                    saveState();
+                    markCanvasDirty();
                     renderStoryInspector();
                 };
                 window.addEventListener("pointermove", onMove);
@@ -1439,7 +1447,7 @@ async function addCanvasText(pageKey = activeCanvasPage) {
     const item = { id: `txt-${Date.now()}`, type: "text", text: "Nuevo cuadro de texto...", x: 40, y: 40, w: 360, h: 165, z };
     items.push(item);
     selectedStoryItemId = item.id;
-    saveState();
+    markCanvasDirty();
     renderPageCanvases();
     renderStoryInspector();
 }
@@ -1453,14 +1461,11 @@ async function addCanvasImages(files, pageKey = activeCanvasPage) {
         items.push(item);
         selectedStoryItemId = item.id;
     });
-    saveState();
+    markCanvasDirty();
     renderPageCanvases();
     renderStoryInspector();
 }
 
-/* --------------------------------------------------------------------------
-   Recuadros flotantes + Espacios en blanco en index.html
-   -------------------------------------------------------------------------- */
 function getNextBlockZ() {
     const maxZ = state.customBlocks.reduce((acc, b) => Math.max(acc, Number(b.z) || 10), 10);
     return maxZ + 1;
@@ -1470,7 +1475,7 @@ function bringBlockToFront(blockId) {
     const blk = state.customBlocks.find((b) => b.id === blockId);
     if (!blk) return;
     blk.z = getNextBlockZ();
-    saveState();
+    markCanvasDirty();
     applyLayoutToStorefront();
 }
 
@@ -1478,7 +1483,7 @@ function sendBlockToBack(blockId) {
     const blk = state.customBlocks.find((b) => b.id === blockId);
     if (!blk) return;
     blk.z = 1;
-    saveState();
+    markCanvasDirty();
     applyLayoutToStorefront();
 }
 
@@ -1531,7 +1536,7 @@ function addCustomTextBlock() {
         customW: null,
         customH: null
     });
-    saveState();
+    markCanvasDirty();
     applyLayoutToStorefront();
     const newEl = document.querySelector(`[data-section-id="${id}"] .custom-block-text`);
     newEl?.focus();
@@ -1552,7 +1557,7 @@ function addCustomBlankBlock() {
         text: "",
         src: ""
     });
-    saveState();
+    markCanvasDirty();
     applyLayoutToStorefront();
     document.querySelector(`[data-section-id="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
@@ -1577,7 +1582,7 @@ async function addCustomImageBlocks(files) {
             customH: null
         });
     });
-    saveState();
+    markCanvasDirty();
     applyLayoutToStorefront();
     if (lastId) {
         document.querySelector(`[data-section-id="${lastId}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1587,7 +1592,7 @@ async function addCustomImageBlocks(files) {
 function deleteCustomBlock(blockId) {
     state.customBlocks = state.customBlocks.filter((b) => b.id !== blockId);
     document.querySelector(`[data-section-id="${blockId}"]`)?.remove();
-    saveState();
+    markCanvasDirty();
     applyLayoutToStorefront();
 }
 
@@ -1665,7 +1670,7 @@ function createFloatingBlockElement(block, editingSections) {
             const onUp = () => {
                 window.removeEventListener("pointermove", onMove);
                 window.removeEventListener("pointerup", onUp);
-                saveState();
+                markCanvasDirty();
             };
 
             window.addEventListener("pointermove", onMove);
@@ -1695,7 +1700,7 @@ function createFloatingBlockElement(block, editingSections) {
         if (editingSections && txtEl) {
             txtEl.addEventListener("input", () => {
                 block.text = txtEl.textContent;
-                saveState();
+                markCanvasDirty();
             });
         }
     }
@@ -1726,7 +1731,7 @@ function createFloatingBlockElement(block, editingSections) {
                 const onUp = () => {
                     window.removeEventListener("pointermove", onMove);
                     window.removeEventListener("pointerup", onUp);
-                    saveState();
+                    markCanvasDirty();
                 };
 
                 window.addEventListener("pointermove", onMove);
@@ -1780,7 +1785,7 @@ function applyLayoutToStorefront() {
                 if (editingSections) {
                     txt.addEventListener("input", () => {
                         sec.text = txt.textContent;
-                        saveState();
+                        markCanvasDirty();
                     });
                 }
                 card.appendChild(txt);
@@ -1820,7 +1825,7 @@ function applyLayoutToStorefront() {
                     const onUp = () => {
                         window.removeEventListener("pointermove", onMove);
                         window.removeEventListener("pointerup", onUp);
-                        saveState();
+                        markCanvasDirty();
                     };
 
                     window.addEventListener("pointermove", onMove);
@@ -1971,7 +1976,7 @@ sectionsContainer?.addEventListener("drop", (e) => {
     if (from !== -1 && to !== -1) {
         const [moved] = secs.splice(from, 1);
         secs.splice(to, 0, moved);
-        saveState();
+        markCanvasDirty();
         applyLayoutToStorefront();
     }
     draggedSectionId = null;
@@ -1984,7 +1989,7 @@ sectionsContainer?.addEventListener("click", (e) => {
         if (sec) {
             sec.contentType = "text";
             sec.text = "Escribí acá...";
-            saveState();
+            markCanvasDirty();
             applyLayoutToStorefront();
             document.querySelector(`[data-section-id="${sec.id}"] .custom-block-text`)?.focus();
         }
@@ -1993,7 +1998,7 @@ sectionsContainer?.addEventListener("click", (e) => {
     const spDel = e.target.closest("[data-spacer-del]");
     if (spDel) {
         state.layout.sections = state.layout.sections.filter((s) => s.id !== spDel.dataset.spacerDel);
-        saveState();
+        markCanvasDirty();
         applyLayoutToStorefront();
         return;
     }
@@ -2004,11 +2009,11 @@ sectionsContainer?.addEventListener("click", (e) => {
     const del = e.target.closest("[data-sec-del]");
     if (del) { deleteCustomBlock(del.dataset.secDel); return; }
     const up = e.target.closest("[data-sec-up]");
-    if (up) { const i = Number(up.dataset.secUp); [state.layout.sections[i - 1], state.layout.sections[i]] = [state.layout.sections[i], state.layout.sections[i - 1]]; saveState(); applyLayoutToStorefront(); return; }
+    if (up) { const i = Number(up.dataset.secUp); [state.layout.sections[i - 1], state.layout.sections[i]] = [state.layout.sections[i], state.layout.sections[i - 1]]; markCanvasDirty(); applyLayoutToStorefront(); return; }
     const down = e.target.closest("[data-sec-down]");
-    if (down) { const i = Number(down.dataset.secDown); [state.layout.sections[i + 1], state.layout.sections[i]] = [state.layout.sections[i], state.layout.sections[i + 1]]; saveState(); applyLayoutToStorefront(); return; }
+    if (down) { const i = Number(down.dataset.secDown); [state.layout.sections[i + 1], state.layout.sections[i]] = [state.layout.sections[i], state.layout.sections[i + 1]]; markCanvasDirty(); applyLayoutToStorefront(); return; }
     const tog = e.target.closest("[data-sec-toggle]");
-    if (tog) { const sec = state.layout.sections.find((s) => s.id === tog.dataset.secToggle); if (sec) { sec.visible = !sec.visible; saveState(); applyLayoutToStorefront(); } }
+    if (tog) { const sec = state.layout.sections.find((s) => s.id === tog.dataset.secToggle); if (sec) { sec.visible = !sec.visible; markCanvasDirty(); applyLayoutToStorefront(); } }
 });
 sectionsContainer?.addEventListener("change", (e) => {
     if (!isAdminAuthenticated || !isLiveEditorActive) return;
@@ -2020,7 +2025,7 @@ sectionsContainer?.addEventListener("change", (e) => {
             compressImageFile(spImg.files[0]).then((src) => {
                 sec.contentType = "image";
                 sec.src = src;
-                saveState();
+                markCanvasDirty();
                 applyLayoutToStorefront();
             });
         }
@@ -2030,7 +2035,7 @@ sectionsContainer?.addEventListener("change", (e) => {
     const sp = e.target.closest("[data-sec-spacing]");
     if (sp) {
         const sec = state.layout.sections.find((s) => s.id === sp.dataset.secSpacing);
-        if (sec) { sec.spacing = sp.value; saveState(); applyLayoutToStorefront(); }
+        if (sec) { sec.spacing = sp.value; markCanvasDirty(); applyLayoutToStorefront(); }
         return;
     }
 
@@ -2040,7 +2045,7 @@ sectionsContainer?.addEventListener("change", (e) => {
         if (blk) {
             blk.size = sz.value;
             blk.customW = null;
-            saveState();
+            markCanvasDirty();
             applyLayoutToStorefront();
         }
         return;
@@ -2049,11 +2054,22 @@ sectionsContainer?.addEventListener("change", (e) => {
     const sh = e.target.closest("[data-sec-shape]");
     if (sh) {
         const blk = state.customBlocks.find((b) => b.id === sh.dataset.secShape);
-        if (blk) { blk.shape = sh.value; saveState(); applyLayoutToStorefront(); }
+        if (blk) { blk.shape = sh.value; markCanvasDirty(); applyLayoutToStorefront(); }
     }
 });
 
-// Navegación con transición de carga sutil entre páginas
+// Botón manual "Guardar lienzo" en la barra del editor en vivo
+document.getElementById("save-canvas-btn")?.addEventListener("click", async () => {
+    const btn = document.getElementById("save-canvas-btn");
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Guardando...";
+    }
+    const ok = await syncAllToSupabase();
+    if (btn) btn.disabled = false;
+    if (ok) alert("Lienzo guardado en Supabase.");
+});
+
 document.addEventListener("click", (e) => {
     const link = e.target.closest("a[href]");
     if (!link) return;
@@ -2141,7 +2157,6 @@ document.getElementById("product-list")?.addEventListener("click", (e) => {
     if (dot) return updateCarouselSlide(dot.dataset.dotId, Number(dot.dataset.dotIndex));
 });
 
-// Eventos del Modal Personalizador de Tortas
 document.getElementById("close-cake-modal-btn")?.addEventListener("click", closeCakeBuilder);
 document.getElementById("cake-modal-backdrop")?.addEventListener("click", closeCakeBuilder);
 document.getElementById("cake-tier-dec")?.addEventListener("click", () => {
@@ -2267,9 +2282,15 @@ document.getElementById("exit-admin-btn")?.addEventListener("click", () => {
 document.getElementById("admin-to-live-editor-btn")?.addEventListener("click", () => setLiveEditorMode(true));
 document.getElementById("story-open-admin-btn")?.addEventListener("click", () => requireAdminAuth(showAdminView));
 document.getElementById("live-open-admin-btn")?.addEventListener("click", () => requireAdminAuth(showAdminView));
-document.getElementById("live-exit-editor-btn")?.addEventListener("click", () => setLiveEditorMode(false));
-document.getElementById("live-catalog-cols")?.addEventListener("change", (e) => { state.layout.catalogCols = e.target.value; saveState(); applyLayoutToStorefront(); });
-document.getElementById("live-reset-layout-btn")?.addEventListener("click", () => { state.layout = normalizeLayout(DEFAULT_LAYOUT); saveState(); applyLayoutToStorefront(); });
+document.getElementById("live-exit-editor-btn")?.addEventListener("click", () => {
+    if (hasUnsavedCanvasChanges) {
+        const go = confirm("Tenés cambios sin guardar en el lienzo. ¿Salir igual?");
+        if (!go) return;
+    }
+    setLiveEditorMode(false);
+});
+document.getElementById("live-catalog-cols")?.addEventListener("change", (e) => { state.layout.catalogCols = e.target.value; markCanvasDirty(); applyLayoutToStorefront(); });
+document.getElementById("live-reset-layout-btn")?.addEventListener("click", () => { state.layout = normalizeLayout(DEFAULT_LAYOUT); markCanvasDirty(); applyLayoutToStorefront(); });
 
 document.getElementById("live-add-text-btn")?.addEventListener("click", addCustomTextBlock);
 document.getElementById("live-upload-img-input")?.addEventListener("change", (e) => {
@@ -2288,7 +2309,6 @@ document.getElementById("prod-customizable")?.addEventListener("change", (e) => 
     document.getElementById("prod-cake-toggles")?.classList.toggle("hidden", !e.target.checked);
 });
 
-// Eventos admin del Personalizador de Tortas
 document.getElementById("save-cake-tiers-btn")?.addEventListener("click", async () => {
     state.cakeOptions.maxTiers = Math.max(1, Number(document.getElementById("cake-cfg-max-tiers").value) || 4);
     state.cakeOptions.extraTierPrice = Math.max(0, Number(document.getElementById("cake-cfg-tier-price").value) || 0);
