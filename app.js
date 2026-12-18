@@ -11,6 +11,10 @@ const DEFAULT_WHATSAPP = "5493454961661";
 const DEFAULT_INSTAGRAM = "https://www.instagram.com/dulce_club_/";
 const DEFAULT_RIBBON = "Pedidos con anticipación · Retiro y entregas coordinadas por WhatsApp";
 
+const BUSINESS_HOURS_MIN = "08:30";
+const BUSINESS_HOURS_MAX = "18:30";
+const CAKE_LEAD_DAYS = 5;
+
 const MAX_IMAGE_DIMENSION = 1000;
 const IMAGE_JPEG_QUALITY = 0.78;
 const LONG_PRESS_MS = 650;
@@ -114,6 +118,121 @@ let activeCakeProductId = null;
 let cakeBuilderTiers = 1;
 let cakeBuilderFillings = new Set();
 let cakeBuilderToppers = new Set();
+
+/* --------------------------------------------------------------------------
+   Validación de fecha mínima (hoy / +5 días tortas) y horario (08:30-18:30)
+   -------------------------------------------------------------------------- */
+function getLocalIsoDateWithOffset(offsetDays = 0) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + Number(offsetDays || 0));
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+function isCakeCartItem(item) {
+    if (!item || item.qty <= 0) return false;
+    if (item.custom) return true;
+    const prod = state.products.find((p) => String(p.id) === String(item.productId));
+    if (!prod) return false;
+    if (prod.isCustomizable) return true;
+    const cats = getProductCategories(prod).map((c) => c.toLowerCase());
+    if (cats.some((c) => c.includes("torta"))) return true;
+    return String(prod.name || "").toLowerCase().includes("torta");
+}
+
+function cartHasCakeOrder() {
+    return state.cart.some(isCakeCartItem);
+}
+
+function getRequiredLeadDays() {
+    return cartHasCakeOrder() ? CAKE_LEAD_DAYS : 0;
+}
+
+function getMinDeliveryDateIso() {
+    return getLocalIsoDateWithOffset(getRequiredLeadDays());
+}
+
+function isWithinBusinessHours(timeStr) {
+    if (!/^\d{2}:\d{2}$/.test(timeStr || "")) return false;
+    return timeStr >= BUSINESS_HOURS_MIN && timeStr <= BUSINESS_HOURS_MAX;
+}
+
+function formatIsoDateForAlert(isoDate) {
+    const parts = String(isoDate || "").split("-");
+    if (parts.length !== 3) return isoDate;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function updateScheduleHintText(minDate, leadDays) {
+    const hintEl = document.getElementById("delivery-schedule-hint");
+    if (!hintEl) return;
+    if (leadDays > 0) {
+        hintEl.textContent = `Tu carrito incluye torta: requiere al menos ${leadDays} días de anticipación (desde el ${formatIsoDateForAlert(minDate)}), de ${BUSINESS_HOURS_MIN} a ${BUSINESS_HOURS_MAX} hs.`;
+    } else {
+        hintEl.textContent = `Pedidos desde hoy (${formatIsoDateForAlert(minDate)}), en horario laboral de ${BUSINESS_HOURS_MIN} a ${BUSINESS_HOURS_MAX} hs.`;
+    }
+}
+
+function setupDeliveryScheduleConstraints({ notifyIfAdjusted = false } = {}) {
+    const dateInput = document.getElementById("delivery-date");
+    const timeInput = document.getElementById("delivery-time");
+    const leadDays = getRequiredLeadDays();
+    const minDate = getLocalIsoDateWithOffset(leadDays);
+
+    updateScheduleHintText(minDate, leadDays);
+
+    if (dateInput) {
+        dateInput.min = minDate;
+        if (dateInput.value && dateInput.value < minDate) {
+            if (notifyIfAdjusted) {
+                alert(
+                    leadDays > 0
+                        ? `Las tortas requieren al menos ${leadDays} días de anticipación. Se ajustó la fecha mínima al ${formatIsoDateForAlert(minDate)}.`
+                        : "Solo podés elegir fechas desde hoy en adelante."
+                );
+            }
+            dateInput.value = minDate;
+        }
+        if (!dateInput.dataset.scheduleBound) {
+            dateInput.dataset.scheduleBound = "1";
+            dateInput.addEventListener("change", () => {
+                const currentLead = getRequiredLeadDays();
+                const currentMin = getLocalIsoDateWithOffset(currentLead);
+                dateInput.min = currentMin;
+                if (dateInput.value && dateInput.value < currentMin) {
+                    alert(
+                        currentLead > 0
+                            ? `Las tortas requieren al menos ${currentLead} días de anticipación (desde el ${formatIsoDateForAlert(currentMin)}).`
+                            : "Solo podés elegir fechas desde hoy en adelante."
+                    );
+                    dateInput.value = currentMin;
+                }
+            });
+        }
+    }
+
+    if (timeInput) {
+        timeInput.min = BUSINESS_HOURS_MIN;
+        timeInput.max = BUSINESS_HOURS_MAX;
+        if (!timeInput.step) timeInput.step = "900";
+        if (timeInput.value && !isWithinBusinessHours(timeInput.value)) {
+            timeInput.value = "";
+        }
+        if (!timeInput.dataset.scheduleBound) {
+            timeInput.dataset.scheduleBound = "1";
+            timeInput.addEventListener("change", () => {
+                if (!timeInput.value) return;
+                if (!isWithinBusinessHours(timeInput.value)) {
+                    alert(`El horario de pedidos es de ${BUSINESS_HOURS_MIN} a ${BUSINESS_HOURS_MAX} hs.`);
+                    timeInput.value = "";
+                }
+            });
+        }
+    }
+}
 
 /* --------------------------------------------------------------------------
    Control de cambios pendientes del lienzo (guardado manual)
@@ -649,7 +768,6 @@ async function syncAllToSupabase() {
     }
 }
 
-/* Ahora saveState() NO sube a Supabase automáticamente: solo marca cambios pendientes */
 function saveState() {
     saveCartToStorage();
     saveExtrasFallback();
@@ -1114,6 +1232,7 @@ function renderCart() {
         totalEl.textContent = formatPrice(0);
         if (countEl) countEl.textContent = "0";
         clearBtn?.classList.add("hidden");
+        setupDeliveryScheduleConstraints();
         return;
     }
 
@@ -1145,6 +1264,7 @@ function renderCart() {
 
     totalEl.textContent = formatPrice(total);
     if (countEl) countEl.textContent = String(count);
+    setupDeliveryScheduleConstraints();
 }
 
 function addStandardToCart(prodId) {
@@ -2118,6 +2238,7 @@ attachSwipeListener(
 
 document.getElementById("header-cart-btn")?.addEventListener("click", (e) => {
     if (e.currentTarget.tagName === "A") return;
+    setupDeliveryScheduleConstraints();
     document.getElementById("cart-backdrop")?.classList.remove("hidden");
     document.getElementById("cart-drawer")?.classList.remove("hidden");
 });
@@ -2216,6 +2337,7 @@ document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", () =>
     saveCartToStorage();
     renderCart();
     closeCakeBuilder();
+    setupDeliveryScheduleConstraints({ notifyIfAdjusted: true });
     document.getElementById("cart-backdrop")?.classList.remove("hidden");
     document.getElementById("cart-drawer")?.classList.remove("hidden");
 });
@@ -2247,9 +2369,31 @@ document.getElementById("clear-cart-btn")?.addEventListener("click", () => {
 document.getElementById("send-whatsapp-btn")?.addEventListener("click", () => {
     const entries = state.cart.filter((i) => i && i.qty > 0);
     if (!entries.length) { alert("Agregá al menos un producto."); return; }
-    const date = document.getElementById("delivery-date").value;
-    const time = document.getElementById("delivery-time").value;
+    const dateInput = document.getElementById("delivery-date");
+    const timeInput = document.getElementById("delivery-time");
+    const date = dateInput.value;
+    const time = timeInput.value;
+    const leadDays = getRequiredLeadDays();
+    const minDate = getLocalIsoDateWithOffset(leadDays);
+
+    dateInput.min = minDate;
+    timeInput.min = BUSINESS_HOURS_MIN;
+    timeInput.max = BUSINESS_HOURS_MAX;
+
     if (!date || !time) { alert("Indicá fecha y hora."); return; }
+    if (date < minDate) {
+        alert(
+            leadDays > 0
+                ? `Las tortas requieren al menos ${leadDays} días de anticipación. Elegí una fecha desde el ${formatIsoDateForAlert(minDate)}.`
+                : "No podés elegir una fecha anterior a hoy."
+        );
+        dateInput.value = minDate;
+        return;
+    }
+    if (!isWithinBusinessHours(time)) {
+        alert(`Solo podés pedir dentro del horario laboral (${BUSINESS_HOURS_MIN} a ${BUSINESS_HOURS_MAX} hs).`);
+        return;
+    }
     const phone = (state.config.whatsapp || DEFAULT_WHATSAPP).replace(/\D/g, "");
     let total = 0;
     const lines = [`Hola! Quiero confirmar un pedido en *${state.config.brandName}*:`, ""];
@@ -2616,6 +2760,7 @@ async function initApp() {
     ensureLiveBlankButton();
     initTreatRain();
     await loadStateFromSupabase();
+    setupDeliveryScheduleConstraints();
     renderHeaderAndAdminInputs();
     renderAboutTeaser();
     renderBannerCarousel();

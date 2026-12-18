@@ -260,15 +260,25 @@
             </div>
 
             <div class="cake-section" id="cake-fillings-section">
-                <h3>Rellenos</h3>
-                <p class="cake-help">Seleccioná los rellenos que quieras sumar.</p>
-                <div class="cake-options-grid" id="cake-fillings-list"></div>
+                <h3>Rellenos por piso</h3>
+                <p class="cake-help" id="cake-fillings-help">Elegí un relleno por cada piso (pueden ser iguales o distintos).</p>
+                <div class="cake-fillings-tiers" id="cake-fillings-list"></div>
             </div>
 
             <div class="cake-section" id="cake-toppers-section">
                 <h3>Toppers &amp; decoraciones</h3>
                 <p class="cake-help">Sumá detalles especiales para tu torta.</p>
                 <div class="cake-options-grid" id="cake-toppers-list"></div>
+            </div>
+
+            <div class="cake-section" id="cake-reference-section">
+                <h3>Foto de referencia (obligatoria)</h3>
+                <p class="cake-help">Adjuntá una foto de referencia para enviar junto con tu pedido.</p>
+                <input type="file" id="cake-ref-photo" accept="image/*" required />
+                <div class="cake-ref-preview hidden" id="cake-ref-preview-wrap">
+                    <img id="cake-ref-preview-img" alt="Vista previa de referencia" />
+                    <button type="button" class="btn-secondary mini-btn" id="cake-ref-clear-btn">Quitar</button>
+                </div>
             </div>
         </div>
 
@@ -310,28 +320,40 @@
         </form>
     </aside>
 
+    <!-- Barra lateral superior izquierda para vistas del Admin (abre a mitad de pantalla) -->
+    <div class="admin-sidebar-backdrop hidden" id="admin-sidebar-backdrop"></div>
+    <aside class="admin-sidebar hidden" id="admin-sidebar" aria-label="Secciones de administración">
+        <div class="admin-sidebar-head">
+            <strong>Secciones</strong>
+            <button class="close-drawer-btn" type="button" id="close-admin-sidebar-btn" aria-label="Cerrar barra lateral">×</button>
+        </div>
+        <nav class="admin-sidebar-nav" id="admin-section-nav">
+            <button type="button" class="admin-nav-item active" data-admin-view="view-config">1. Información General</button>
+            <button type="button" class="admin-nav-item" data-admin-view="view-catalog">2. Categorías y productos</button>
+            <button type="button" class="admin-nav-item" data-admin-view="view-cake-builder">3. Personalizado de tortas</button>
+            <button type="button" class="admin-nav-item" data-admin-view="view-banners">4. Banners</button>
+            <button type="button" class="admin-nav-item" data-admin-view="view-stats">5. Estadísticas</button>
+        </nav>
+    </aside>
+
     <section class="admin-standalone hidden" id="admin-panel" aria-label="Panel de administración">
         <div class="admin-topbar">
-            <h2>Panel de administración</h2>
+            <div class="admin-topbar-left">
+                <button class="menu-toggle-btn admin-sidebar-toggle" type="button" id="admin-sidebar-toggle-btn" aria-label="Abrir secciones del panel">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+                <h2 id="admin-active-title">1. Información General</h2>
+            </div>
             <div class="admin-topbar-actions">
                 <button class="btn-secondary" type="button" id="admin-to-live-editor-btn">Editor en vivo</button>
                 <button class="btn-secondary" type="button" id="exit-admin-btn">Volver a la tienda</button>
             </div>
         </div>
 
-        <div class="admin-nav-dropdown-bar">
-            <label for="admin-section-nav">Ir a sección:</label>
-            <select id="admin-section-nav">
-                <option value="acc-config">Configuración general</option>
-                <option value="acc-banners">Banners</option>
-                <option value="acc-catalog">Categorías y productos</option>
-                <option value="acc-cake-builder">Personalizador de tortas</option>
-                <option value="acc-canvas">Inspector de lienzos libres</option>
-            </select>
-        </div>
-
-        <details class="admin-accordion" id="acc-config" open>
-            <summary>Configuración general</summary>
+        <!-- 1. Información General -->
+        <section class="admin-view-section" id="view-config" data-admin-view-panel>
             <div class="admin-card">
                 <label for="cfg-brand">Nombre del emprendimiento</label>
                 <input id="cfg-brand" type="text" />
@@ -350,30 +372,10 @@
                     <button class="btn-secondary" type="button" id="reset-logo-btn">Restaurar logo</button>
                 </div>
             </div>
-        </details>
+        </section>
 
-        <details class="admin-accordion" id="acc-banners">
-            <summary>Banners</summary>
-            <div class="admin-card">
-                <h3 id="banner-form-title">Nuevo / editar banner</h3>
-                <label for="banner-title">Título</label>
-                <input id="banner-title" type="text" />
-                <label for="banner-text">Texto</label>
-                <textarea id="banner-text" rows="2"></textarea>
-                <label for="banner-image-file">Imagen de fondo (archivo)</label>
-                <input id="banner-image-file" type="file" accept="image/*" />
-                <label for="banner-image-url">Imagen de fondo (URL)</label>
-                <input id="banner-image-url" type="text" />
-                <div class="admin-form-actions">
-                    <button class="btn-secondary" type="button" id="save-banner-btn">Guardar banner</button>
-                    <button class="btn-secondary hidden" type="button" id="cancel-banner-edit-btn">Cancelar</button>
-                </div>
-                <div id="admin-banners" class="banner-manage-list"></div>
-            </div>
-        </details>
-
-        <details class="admin-accordion" id="acc-catalog">
-            <summary>Categorías y productos</summary>
+        <!-- 2. Categorías y productos -->
+        <section class="admin-view-section hidden" id="view-catalog" data-admin-view-panel>
             <div class="admin-grid">
                 <div class="admin-card">
                     <h3>Categorías</h3>
@@ -436,10 +438,10 @@
                 <h3>Productos cargados</h3>
                 <div id="admin-products"></div>
             </div>
-        </details>
+        </section>
 
-        <details class="admin-accordion" id="acc-cake-builder">
-            <summary>Personalizador de tortas (Pisos, Rellenos y Toppers)</summary>
+        <!-- 3. Personalizado de tortas -->
+        <section class="admin-view-section hidden" id="view-cake-builder" data-admin-view-panel>
             <div class="admin-card">
                 <div class="cake-admin-grid">
                     <div class="cake-admin-box">
@@ -474,41 +476,50 @@
                     </div>
                 </div>
             </div>
-        </details>
+        </section>
 
-        <details class="admin-accordion" id="acc-canvas">
-            <summary>Inspector de lienzos libres</summary>
+        <!-- 4. Banners -->
+        <section class="admin-view-section hidden" id="view-banners" data-admin-view-panel>
             <div class="admin-card">
-                <div class="inline-row">
-                    <select id="canvas-page-select" aria-label="Seleccionar página del lienzo">
-                        <option value="index">Página: Inicio</option>
-                        <option value="nosotros">Página: Nosotros</option>
-                    </select>
-                    <button class="btn-secondary inline-btn" type="button" id="admin-add-story-text">+ Párrafo</button>
-                    <label class="btn-secondary inline-btn file-pill-btn">
-                        + Imagen
-                        <input type="file" id="admin-story-img-file" accept="image/*" multiple hidden />
-                    </label>
+                <h3 id="banner-form-title">Nuevo / editar banner</h3>
+                <label for="banner-title">Título</label>
+                <input id="banner-title" type="text" />
+                <label for="banner-text">Texto</label>
+                <textarea id="banner-text" rows="2"></textarea>
+                <label for="banner-image-file">Imagen de fondo (archivo)</label>
+                <input id="banner-image-file" type="file" accept="image/*" />
+                <label for="banner-image-url">Imagen de fondo (URL)</label>
+                <input id="banner-image-url" type="text" />
+                <div class="admin-form-actions">
+                    <button class="btn-secondary" type="button" id="save-banner-btn">Guardar banner</button>
+                    <button class="btn-secondary hidden" type="button" id="cancel-banner-edit-btn">Cancelar</button>
                 </div>
-                <label for="story-item-select">Elemento seleccionado</label>
-                <select id="story-item-select"></select>
-                <div class="inspector-grid">
-                    <div><label for="story-pos-x">X (px)</label><input id="story-pos-x" type="number" /></div>
-                    <div><label for="story-pos-y">Y (px)</label><input id="story-pos-y" type="number" /></div>
-                    <div><label for="story-width">Ancho (px)</label><input id="story-width" type="number" min="80" /></div>
-                    <div><label for="story-height">Alto (px)</label><input id="story-height" type="number" min="60" /></div>
-                </div>
-                <div id="story-text-editor-wrap">
-                    <label for="story-item-text">Texto del párrafo</label>
-                    <textarea id="story-item-text" rows="3"></textarea>
+                <div id="admin-banners" class="banner-manage-list"></div>
+            </div>
+        </section>
+
+        <!-- 5. Estadísticas -->
+        <section class="admin-view-section hidden" id="view-stats" data-admin-view-panel>
+            <div class="admin-card">
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <span>Navegación (visitas)</span>
+                        <strong id="stat-visits">0</strong>
+                    </div>
+                    <div class="stat-box">
+                        <span>Pedidos enviados por mensaje</span>
+                        <strong id="stat-orders-sent">0</strong>
+                    </div>
+                    <div class="stat-box">
+                        <span>Producto más seleccionado</span>
+                        <strong id="stat-top-product">—</strong>
+                    </div>
                 </div>
                 <div class="admin-form-actions">
-                    <button class="btn-secondary" type="button" id="story-apply-item-btn">Aplicar cambios</button>
-                    <button class="btn-secondary" type="button" id="story-bring-front-btn">Traer al frente</button>
-                    <button class="btn-secondary" type="button" id="story-delete-item-btn">Eliminar elemento</button>
+                    <button class="btn-secondary" type="button" id="reset-stats-btn">Reiniciar estadísticas</button>
                 </div>
             </div>
-        </details>
+        </section>
     </section>
 
     <button class="whatsapp-float" type="button" id="floating-whatsapp-btn" aria-label="Consultar por WhatsApp">
