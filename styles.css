@@ -55,7 +55,8 @@ select {
 
 button {
     cursor: pointer;
-    color: inherit;
+    color: var(--brown);
+    -webkit-text-fill-color: var(--brown);
 }
 
 img {
@@ -83,13 +84,13 @@ img {
     align-items: center;
     justify-content: center;
     text-align: center;
-    line-height: 1;
+    line-height: 0;
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
 }
 
 /* --------------------------------------------------------------------------
-   Pantalla de carga (Bowl inclinado con batido circular y gotas desde el bowl)
+   Pantalla de carga (Bowl inclinado con batido circular y gotas sólidas)
    -------------------------------------------------------------------------- */
 .loading-overlay {
     position: fixed;
@@ -130,7 +131,7 @@ img {
 }
 
 .batter-swirl {
-    transform-origin: 68px 80px;
+    transform-origin: 74px 86px;
     animation: batterSlosh 0.95s ease-in-out infinite;
 }
 
@@ -189,18 +190,19 @@ img {
 
 @keyframes dropSplash {
     0% {
-        transform: translate(0, 26px) scale(0.45);
-        opacity: 0;
-    }
-    20% {
+        transform: translate(0, 22px) scale(0.5);
         opacity: 1;
     }
-    60% {
-        transform: translate(-6px, -6px) scale(1);
-        opacity: 0.95;
+    55% {
+        transform: translate(-6px, -8px) scale(1);
+        opacity: 1;
+    }
+    85% {
+        transform: translate(-9px, 8px) scale(0.85);
+        opacity: 1;
     }
     100% {
-        transform: translate(-10px, 12px) scale(0.35);
+        transform: translate(-10px, 18px) scale(0.3);
         opacity: 0;
     }
 }
@@ -322,7 +324,9 @@ img {
     border: none;
     border-radius: 999px;
     background: var(--brown);
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    line-height: 1;
     text-decoration: none;
     box-shadow: 0 4px 12px rgba(124, 77, 50, 0.2);
     transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
@@ -330,7 +334,8 @@ img {
 
 .header-cart-btn:hover {
     background: var(--header-bg);
-    color: var(--brown-text-hover);
+    color: var(--brown-text-hover) !important;
+    -webkit-text-fill-color: var(--brown-text-hover) !important;
     transform: translateY(-50%) scale(1.03);
 }
 
@@ -469,7 +474,8 @@ img {
 .live-pill-btn {
     border: 1px solid rgba(255, 255, 255, 0.24);
     background: transparent;
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
     border-radius: 999px;
     padding: 0.4rem 0.85rem;
     font-size: 0.82rem;
@@ -483,14 +489,16 @@ img {
 
 .live-pill-btn.solid {
     background: var(--header-bg);
-    color: var(--brown-text-hover);
+    color: var(--brown-text-hover) !important;
+    -webkit-text-fill-color: var(--brown-text-hover) !important;
     border-color: var(--header-bg);
 }
 
 #save-canvas-btn {
     background: #e59a8e;
     border-color: #e59a8e;
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
 }
 
 #save-canvas-btn:hover {
@@ -597,11 +605,13 @@ body.is-editing-layout .storefront-sections > [data-section-id].drag-over {
 .section-tool-btn {
     border: none;
     background: var(--bg);
-    color: var(--brown);
+    color: var(--brown) !important;
+    -webkit-text-fill-color: var(--brown) !important;
     border-radius: 999px;
     padding: 0.26rem 0.52rem;
     font-size: 0.74rem;
     font-weight: 600;
+    line-height: 1;
     transition: background-color 0.18s ease, color 0.18s ease;
 }
 
@@ -615,7 +625,8 @@ body.is-editing-layout .storefront-sections > [data-section-id].drag-over {
 }
 
 .section-tool-btn.danger {
-    color: var(--danger);
+    color: var(--danger) !important;
+    -webkit-text-fill-color: var(--danger) !important;
 }
 
 .section-tool-btn.danger:hover {
@@ -900,8 +911,10 @@ body.is-editing-layout .custom-block-section {
     border: 1px solid var(--border);
     border-radius: 50%;
     background: rgba(255, 255, 255, 0.96);
-    color: var(--brown);
+    color: var(--brown) !important;
+    -webkit-text-fill-color: var(--brown) !important;
     font-size: 1.25rem;
+    line-height: 0;
     box-shadow: 0 2px 8px rgba(34, 31, 29, 0.14);
     transition: background-color 0.18s ease, transform 0.18s ease;
 }
@@ -981,9 +994,11 @@ body.is-editing-layout .custom-block-section {
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--surface);
-    color: var(--brown);
+    color: var(--brown) !important;
+    -webkit-text-fill-color: var(--brown) !important;
     font-weight: 600;
     font-size: 0.85rem;
+    line-height: 1.1;
     transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -991,7 +1006,8 @@ body.is-editing-layout .custom-block-section {
 .cat-pill.active {
     background: var(--brown);
     border-color: var(--brown);
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
 }
 
 .grid {
@@ -1076,8 +1092,10 @@ body.is-editing-layout .custom-block-section {
     border: none;
     border-radius: 50%;
     background: rgba(255, 255, 255, 0.92);
-    color: var(--brown);
+    color: var(--brown) !important;
+    -webkit-text-fill-color: var(--brown) !important;
     font-size: 1.15rem;
+    line-height: 0;
     transition: background-color 0.18s ease;
 }
 
@@ -1136,7 +1154,7 @@ body.is-editing-layout .custom-block-section {
 }
 
 /* --------------------------------------------------------------------------
-   Modal Personalizador de Tortas
+   Modal Personalizador de Tortas (con scroll táctil arreglado para iOS)
    -------------------------------------------------------------------------- */
 .cake-modal-backdrop {
     position: fixed;
@@ -1153,7 +1171,7 @@ body.is-editing-layout .custom-block-section {
     transform: translate(-50%, -50%);
     z-index: 90;
     width: min(640px, calc(100vw - 24px));
-    max-height: calc(100vh - 36px);
+    max-height: calc(100dvh - 32px);
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: 20px;
@@ -1164,6 +1182,7 @@ body.is-editing-layout .custom-block-section {
 }
 
 .cake-modal-header {
+    flex: 0 0 auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1181,8 +1200,12 @@ body.is-editing-layout .custom-block-section {
 }
 
 .cake-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
     padding: 1.25rem 1.35rem;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: 1.2rem;
@@ -1292,6 +1315,7 @@ body.is-editing-layout .custom-block-section {
 }
 
 .cake-modal-footer {
+    flex: 0 0 auto;
     padding: 1rem 1.35rem;
     background: var(--surface);
     border-top: 1px solid var(--border);
@@ -1665,10 +1689,11 @@ body.is-editing-layout .custom-block-section {
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-    color: var(--brown);
+    color: var(--brown) !important;
+    -webkit-text-fill-color: var(--brown) !important;
     font-size: 1.85rem;
     font-weight: 300;
-    line-height: 1;
+    line-height: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1680,7 +1705,8 @@ body.is-editing-layout .custom-block-section {
 .close-drawer-btn:hover,
 .close-drawer-btn:focus-visible {
     background: transparent;
-    color: var(--brown-text-hover);
+    color: var(--brown-text-hover) !important;
+    -webkit-text-fill-color: var(--brown-text-hover) !important;
     transform: rotate(90deg) scale(1.08);
     opacity: 0.9;
 }
@@ -1692,7 +1718,8 @@ body.is-editing-layout .custom-block-section {
 .btn-link {
     border: none;
     background: transparent;
-    color: var(--muted);
+    color: var(--muted) !important;
+    -webkit-text-fill-color: var(--muted) !important;
     font-size: 0.85rem;
     text-decoration: underline;
 }
@@ -1727,33 +1754,48 @@ body.is-editing-layout .custom-block-section {
 }
 
 .qty-btn {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
     padding: 0;
+    margin: 0;
     border: 1px solid var(--border);
     background: var(--bg);
-    color: var(--brown);
-    font-size: 1.05rem;
+    color: var(--brown) !important;
+    -webkit-text-fill-color: var(--brown) !important;
+    font-size: 1.15rem;
     font-weight: 600;
+    line-height: 0;
     border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    vertical-align: middle;
     transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
 .qty-btn:hover,
 .qty-btn:active {
     background: var(--header-bg);
-    color: var(--brown-text-hover);
+    color: var(--brown-text-hover) !important;
+    -webkit-text-fill-color: var(--brown-text-hover) !important;
     border-color: var(--brown);
 }
 
 .qty-remove {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: none;
     background: transparent;
-    color: var(--brown-text-hover);
-    font-size: 1.2rem;
+    color: var(--brown-text-hover) !important;
+    -webkit-text-fill-color: var(--brown-text-hover) !important;
+    font-size: 1.25rem;
+    line-height: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .cart-total {
@@ -1884,8 +1926,10 @@ body.is-editing-layout .custom-block-section {
     border: none;
     border-radius: 10px;
     background: var(--brown);
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
     font-weight: 600;
+    line-height: 1.1;
     text-decoration: none;
     display: inline-flex;
     justify-content: center;
@@ -1895,7 +1939,8 @@ body.is-editing-layout .custom-block-section {
 
 .btn-primary:hover {
     background: var(--header-bg);
-    color: var(--brown-text-hover);
+    color: var(--brown-text-hover) !important;
+    -webkit-text-fill-color: var(--brown-text-hover) !important;
 }
 
 .btn-secondary {
@@ -1903,7 +1948,8 @@ body.is-editing-layout .custom-block-section {
     border: none;
     border-radius: 10px;
     background: var(--brown);
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
     font-weight: 500;
     text-decoration: none;
     display: inline-flex;
@@ -1915,7 +1961,8 @@ body.is-editing-layout .custom-block-section {
 
 .btn-secondary:hover {
     background: var(--header-bg);
-    color: var(--brown-text-hover);
+    color: var(--brown-text-hover) !important;
+    -webkit-text-fill-color: var(--brown-text-hover) !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -2116,8 +2163,10 @@ body.is-editing-layout .custom-block-section {
     border: none;
     border-radius: 50%;
     background: rgba(34, 31, 29, 0.82);
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
     font-size: 0.85rem;
+    line-height: 0;
 }
 
 .inspector-grid {
@@ -2147,7 +2196,8 @@ body.is-editing-layout .custom-block-section {
     border: none;
     border-radius: 999px;
     background: var(--whatsapp);
-    color: #ffffff;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
     font-weight: 600;
     font-size: 0.95rem;
     box-shadow: 0 8px 20px rgba(24, 128, 63, 0.28);
