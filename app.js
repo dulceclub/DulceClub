@@ -1581,6 +1581,7 @@ function renderPageCanvases() {
                 img.src = item.src;
                 img.alt = "Imagen libre";
                 img.className = "free-item-img";
+                img.draggable = false;
                 box.appendChild(img);
             } else {
                 const txt = document.createElement("div");
@@ -1598,6 +1599,7 @@ function renderPageCanvases() {
 
             box.addEventListener("pointerdown", (e) => {
                 if (!canEdit) return;
+                if (e.target.closest("[contenteditable='true']")) return;
                 e.stopPropagation();
 
                 activeCanvasPage = pageKey;
@@ -1605,11 +1607,10 @@ function renderPageCanvases() {
                 document.querySelectorAll(".free-item").forEach((n) => n.classList.remove("is-selected"));
                 box.classList.add("is-selected");
 
-                const isResize = e.target.closest(".free-resize-handle");
-                const isDrag = e.target.closest(".free-item-drag");
-                if (!isResize && !isDrag) return;
+                const isResize = Boolean(e.target.closest(".free-resize-handle"));
                 e.preventDefault();
 
+                box.setPointerCapture?.(e.pointerId);
                 const sx = e.clientX, sy = e.clientY;
                 const ox = item.x, oy = item.y, ow = item.w, oh = item.h;
 
@@ -1628,13 +1629,16 @@ function renderPageCanvases() {
                     }
                     updateCanvasHeight(canvas, items, canEdit);
                 };
-                const onUp = () => {
-                    window.removeEventListener("pointermove", onMove);
-                    window.removeEventListener("pointerup", onUp);
+                const onUp = (ev) => {
+                    box.releasePointerCapture?.(ev.pointerId);
+                    box.removeEventListener("pointermove", onMove);
+                    box.removeEventListener("pointerup", onUp);
+                    box.removeEventListener("pointercancel", onUp);
                     markCanvasDirty();
                 };
-                window.addEventListener("pointermove", onMove);
-                window.addEventListener("pointerup", onUp);
+                box.addEventListener("pointermove", onMove);
+                box.addEventListener("pointerup", onUp);
+                box.addEventListener("pointercancel", onUp);
             });
 
             canvas.appendChild(box);
@@ -1675,10 +1679,22 @@ function compressImageFile(file, maxDim = MAX_IMAGE_DIMENSION, quality = IMAGE_J
     });
 }
 
+function getCanvasSpawnPosition(pageKey = activeCanvasPage) {
+    const canvas = document.querySelector(`.free-canvas[data-canvas-page="${pageKey}"]`);
+    if (!canvas) return { x: 40, y: 40 };
+    const rect = canvas.getBoundingClientRect();
+    const viewportTargetY = window.innerHeight * 0.35;
+    return {
+        x: Math.max(20, Math.round((rect.width - 320) / 2)),
+        y: Math.max(20, Math.round(viewportTargetY - rect.top))
+    };
+}
+
 async function addCanvasText(pageKey = activeCanvasPage) {
     const items = getCanvasItems(pageKey);
     const z = Math.max(10, ...items.map((i) => Number(i.z) || 10)) + 1;
-    const item = { id: `txt-${Date.now()}`, type: "text", text: "Nuevo cuadro de texto...", x: 40, y: 40, w: 360, h: 165, z };
+    const pos = getCanvasSpawnPosition(pageKey);
+    const item = { id: `txt-${Date.now()}`, type: "text", text: "Nuevo cuadro de texto...", x: pos.x, y: pos.y, w: 360, h: 165, z };
     items.push(item);
     selectedStoryItemId = item.id;
     markCanvasDirty();
@@ -1688,9 +1704,10 @@ async function addCanvasText(pageKey = activeCanvasPage) {
 async function addCanvasImages(files, pageKey = activeCanvasPage) {
     const items = getCanvasItems(pageKey);
     const imgs = await Promise.all(Array.from(files).map((f) => compressImageFile(f)));
+    const pos = getCanvasSpawnPosition(pageKey);
     imgs.forEach((src, i) => {
         const z = Math.max(10, ...items.map((n) => Number(n.z) || 10)) + 1;
-        const item = { id: `img-${Date.now()}-${i}`, type: "image", src, x: 60 + i * 24, y: 120 + i * 24, w: 320, h: 230, z };
+        const item = { id: `img-${Date.now()}-${i}`, type: "image", src, x: pos.x + i * 24, y: pos.y + i * 24, w: 320, h: 230, z };
         items.push(item);
         selectedStoryItemId = item.id;
     });
@@ -1723,20 +1740,12 @@ function getDefaultSpawnPosition() {
     const container = document.getElementById("storefront-sections");
     if (!container) return { x: 40, y: 40 };
 
-    let bottomY = 0;
-    container.querySelectorAll(":scope > [data-section-id]:not(.custom-block-section)").forEach((sec) => {
-        const end = sec.offsetTop + sec.offsetHeight;
-        if (end > bottomY) bottomY = end;
-    });
+    const rect = container.getBoundingClientRect();
+    const viewportTargetY = window.innerHeight * 0.35;
+    const relativeY = Math.max(20, Math.round(viewportTargetY - rect.top));
+    const relativeX = Math.max(20, Math.round((rect.width - 280) / 2));
 
-    state.customBlocks.forEach((b) => {
-        const el = container.querySelector(`[data-section-id="${b.id}"]`);
-        const h = el ? el.offsetHeight : (b.customH || 180);
-        const by = (typeof b.y === "number" ? b.y : 0) + h;
-        if (by > bottomY) bottomY = by;
-    });
-
-    return { x: 24, y: Math.max(20, Math.round(bottomY + 16)) };
+    return { x: relativeX, y: relativeY };
 }
 
 function updateStorefrontMinHeight() {
@@ -1800,8 +1809,8 @@ async function addCustomImageBlocks(files) {
         return;
     }
     const imgs = await Promise.all(Array.from(files).map((f) => compressImageFile(f)));
+    const pos = getDefaultSpawnPosition();
     imgs.forEach((src, i) => {
-        const pos = getDefaultSpawnPosition();
         const id = `blk-img-${Date.now()}-${i}`;
         state.customBlocks.push({
             id,
@@ -1880,33 +1889,6 @@ function createFloatingBlockElement(block, editingSections) {
             <button class="section-tool-btn danger" type="button" data-sec-del="${block.id}" title="Eliminar">×</button>
         `;
         el.appendChild(bar);
-
-        const handle = bar.querySelector(".section-drag-handle");
-        handle.addEventListener("pointerdown", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const sx = e.clientX;
-            const sy = e.clientY;
-            const ox = typeof block.x === "number" ? block.x : 40;
-            const oy = typeof block.y === "number" ? block.y : 40;
-
-            const onMove = (ev) => {
-                block.x = Math.max(0, Math.round(ox + (ev.clientX - sx)));
-                block.y = Math.max(0, Math.round(oy + (ev.clientY - sy)));
-                el.style.left = `${block.x}px`;
-                el.style.top = `${block.y}px`;
-                updateStorefrontMinHeight();
-            };
-
-            const onUp = () => {
-                window.removeEventListener("pointermove", onMove);
-                window.removeEventListener("pointerup", onUp);
-                markCanvasDirty();
-            };
-
-            window.addEventListener("pointermove", onMove);
-            window.addEventListener("pointerup", onUp);
-        });
     }
 
     const card = document.createElement("div");
@@ -1918,7 +1900,7 @@ function createFloatingBlockElement(block, editingSections) {
     if (block.type === "image") {
         card.innerHTML = `
             <div class="custom-block-img-wrap">
-                <img src="${escapeAttr(block.src)}" alt="Imagen" class="custom-block-img" />
+                <img src="${escapeAttr(block.src)}" alt="Imagen" class="custom-block-img" draggable="false" />
             </div>
             ${editingSections ? `<span class="block-resize-handle" title="Arrastrar para cambiar tamaño"></span>` : ""}
         `;
@@ -1937,6 +1919,42 @@ function createFloatingBlockElement(block, editingSections) {
     }
 
     if (editingSections) {
+        const startDrag = (e, targetEl) => {
+            if (e.target.closest(".block-resize-handle, select, button, [contenteditable='true']")) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            targetEl.setPointerCapture?.(e.pointerId);
+            const sx = e.clientX;
+            const sy = e.clientY;
+            const ox = typeof block.x === "number" ? block.x : 40;
+            const oy = typeof block.y === "number" ? block.y : 40;
+
+            const onMove = (ev) => {
+                block.x = Math.max(0, Math.round(ox + (ev.clientX - sx)));
+                block.y = Math.max(0, Math.round(oy + (ev.clientY - sy)));
+                el.style.left = `${block.x}px`;
+                el.style.top = `${block.y}px`;
+                updateStorefrontMinHeight();
+            };
+
+            const onUp = (ev) => {
+                targetEl.releasePointerCapture?.(ev.pointerId);
+                targetEl.removeEventListener("pointermove", onMove);
+                targetEl.removeEventListener("pointerup", onUp);
+                targetEl.removeEventListener("pointercancel", onUp);
+                markCanvasDirty();
+            };
+
+            targetEl.addEventListener("pointermove", onMove);
+            targetEl.addEventListener("pointerup", onUp);
+            targetEl.addEventListener("pointercancel", onUp);
+        };
+
+        const handle = el.querySelector(".section-drag-handle");
+        if (handle) handle.addEventListener("pointerdown", (e) => startDrag(e, handle));
+        card.addEventListener("pointerdown", (e) => startDrag(e, card));
+
         attachLongPressDelete(card, () => deleteCustomBlock(block.id));
 
         const resizeHandle = card.querySelector(".block-resize-handle");
@@ -1944,6 +1962,7 @@ function createFloatingBlockElement(block, editingSections) {
             resizeHandle.addEventListener("pointerdown", (e) => {
                 e.stopPropagation();
                 e.preventDefault();
+                resizeHandle.setPointerCapture?.(e.pointerId);
                 const rect = card.getBoundingClientRect();
                 const sx = e.clientX;
                 const sy = e.clientY;
@@ -1959,14 +1978,17 @@ function createFloatingBlockElement(block, editingSections) {
                     updateStorefrontMinHeight();
                 };
 
-                const onUp = () => {
-                    window.removeEventListener("pointermove", onMove);
-                    window.removeEventListener("pointerup", onUp);
+                const onUp = (ev) => {
+                    resizeHandle.releasePointerCapture?.(ev.pointerId);
+                    resizeHandle.removeEventListener("pointermove", onMove);
+                    resizeHandle.removeEventListener("pointerup", onUp);
+                    resizeHandle.removeEventListener("pointercancel", onUp);
                     markCanvasDirty();
                 };
 
-                window.addEventListener("pointermove", onMove);
-                window.addEventListener("pointerup", onUp);
+                resizeHandle.addEventListener("pointermove", onMove);
+                resizeHandle.addEventListener("pointerup", onUp);
+                resizeHandle.addEventListener("pointercancel", onUp);
             });
         }
     }
@@ -2005,7 +2027,7 @@ function applyLayoutToStorefront() {
                 card.style.height = `${sec.height || 120}px`;
 
                 if (sec.contentType === "image" && sec.src) {
-                    card.innerHTML = `<img src="${escapeAttr(sec.src)}" alt="Imagen" class="custom-block-img" />`;
+                    card.innerHTML = `<img src="${escapeAttr(sec.src)}" alt="Imagen" class="custom-block-img" draggable="false" />`;
                 } else if (sec.contentType === "text") {
                     const txt = document.createElement("div");
                     txt.className = "custom-block-text";
@@ -2037,6 +2059,7 @@ function applyLayoutToStorefront() {
                     rh.addEventListener("pointerdown", (e) => {
                         e.preventDefault();
                         e.stopPropagation();
+                        rh.setPointerCapture?.(e.pointerId);
                         const rect = card.getBoundingClientRect();
                         const sx = e.clientX;
                         const sy = e.clientY;
@@ -2051,14 +2074,17 @@ function applyLayoutToStorefront() {
                             updateStorefrontMinHeight();
                         };
 
-                        const onUp = () => {
-                            window.removeEventListener("pointermove", onMove);
-                            window.removeEventListener("pointerup", onUp);
+                        const onUp = (ev) => {
+                            rh.releasePointerCapture?.(ev.pointerId);
+                            rh.removeEventListener("pointermove", onMove);
+                            rh.removeEventListener("pointerup", onUp);
+                            rh.removeEventListener("pointercancel", onUp);
                             markCanvasDirty();
                         };
 
-                        window.addEventListener("pointermove", onMove);
-                        window.addEventListener("pointerup", onUp);
+                        rh.addEventListener("pointermove", onMove);
+                        rh.addEventListener("pointerup", onUp);
+                        rh.addEventListener("pointercancel", onUp);
                     });
                     card.appendChild(rh);
                 }

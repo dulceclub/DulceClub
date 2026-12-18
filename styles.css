@@ -606,6 +606,15 @@ body.is-editing-layout .storefront-sections > [data-section-id].drag-over {
     box-shadow: 0 4px 12px rgba(34, 31, 29, 0.12);
 }
 
+/* Toolbar flotante sobre bloques libres: no altera el Y ni empuja la imagen */
+.custom-block-section > .section-editor-toolbar {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
 body:not(.is-canvas-editing):not(.is-editing-layout) .section-editor-toolbar {
     display: none !important;
 }
@@ -774,6 +783,18 @@ body.is-editing-layout .custom-block-section {
     padding: 4px;
 }
 
+/* Arrastrar agarrando directamente la imagen o el recuadro en modo edición */
+body.is-editing-layout .custom-block-card,
+body.is-canvas-editing .free-item {
+    cursor: grab;
+    touch-action: none;
+}
+
+body.is-editing-layout .custom-block-card:active,
+body.is-canvas-editing .free-item:active {
+    cursor: grabbing;
+}
+
 .custom-block-card {
     position: relative;
     background: var(--surface);
@@ -901,8 +922,13 @@ body:not(.is-canvas-editing) .block-resize-handle {
     background: transparent !important;
 }
 
+.custom-block-section.block-type-image .custom-block-img {
+    max-height: none;
+}
+
 .custom-block-section.block-type-image.block-shape-circle .custom-block-card {
     padding: 0 !important;
+    aspect-ratio: 1 / 1;
 }
 
 /* --------------------------------------------------------------------------
