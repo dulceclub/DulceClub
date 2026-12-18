@@ -1,5 +1,10 @@
-const STORAGE_KEY = "catalogo_dulce_club_v3";
-const ADMIN_PIN = "1234";
+const SUPABASE_URL = "https://iexzdzfgnkjdoncofiky.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QeJZcHKSjX4vQEDKBMrhVg_ynmhBRxc";
+const sb = window.supabase
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+    : null;
+
+const CART_STORAGE_KEY = "dulce_club_cart_v1";
 const DEFAULT_LOGO = "LogoDulce.png";
 const DEFAULT_WHATSAPP = "5493454961661";
 const DEFAULT_INSTAGRAM = "https://www.instagram.com/dulce_club_/";
@@ -66,10 +71,11 @@ const defaultState = {
         { id: 2, category: "Salados", name: "Medialunas x6", price: 4800, desc: "Recién horneadas con almíbar", images: [] },
         { id: 3, category: "Dulce", name: "Alfajores de maicena x6", price: 5200, desc: "Rellenos con dulce de leche y coco", images: [] }
     ],
-    cart: {}
+    cart: loadCartFromStorage()
 };
 
-let state = loadState();
+let state = structuredClone(defaultState);
+let categoryIdByName = new Map();
 let activeCategory = "Todos";
 let activeBannerIndex = 0;
 let editingBannerId = null;
@@ -83,7 +89,26 @@ let isLiveEditorActive = false;
 let draggedSectionId = null;
 let activeCanvasPage = document.body.dataset.page === "nosotros" ? "nosotros" : "index";
 let selectedStoryItemId = null;
+let syncTimer = null;
 const carouselIndices = {};
+
+function loadCartFromStorage() {
+    try {
+        const raw = localStorage.getItem(CART_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveCartToStorage() {
+    try {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.cart));
+    } catch {
+        // Ignorar si el almacenamiento local no está disponible
+    }
+}
 
 function normalizeLayout(rawLayout) {
     const base = structuredClone(DEFAULT_LAYOUT.sections);
@@ -132,74 +157,328 @@ function normalizeLayout(rawLayout) {
     return { catalogCols: cols, sections: ordered };
 }
 
-function loadState() {
+async function loadStateFromSupabase() {
+    if (!sb) return;
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(defaultState);
-        const parsed = JSON.parse(raw);
+        const [
+            cfgRes,
+            catRes,
+            prodRes,
+            banRes,
+            secRes,
+            blkRes,
+            canvRes,
+            sessionRes
+        ] = await Promise.all([
+            sb.from("site_config").select("*").eq("id", 1).maybeSingle(),
+            sb.from("categories").select("*").order("sort_order", { ascending: true }).order("id", { ascending: true }),
+            sb.from("products").select("*").order("id", { ascending: true }),
+            sb.from("banners").select("*").order("sort_order", { ascending: true }).order("id", { ascending: true }),
+            sb.from("layout_sections").select("*").order("sort_order", { ascending: true }),
+            sb.from("custom_blocks").select("*").order("z", { ascending: true }),
+            sb.from("canvas_items").select("*").order("z", { ascending: true }),
+            sb.auth.getSession()
+        ]);
 
-        const categories = Array.isArray(parsed.categories) && parsed.categories.length
-            ? parsed.categories
-            : [...defaultState.categories];
+        if (sessionRes?.data?.session) {
+            isAdminAuthenticated = true;
+            document.getElementById("story-admin-toolbar")?.classList.remove("hidden");
+        }
 
-        const banners = Array.isArray(parsed.banners)
-            ? parsed.banners.map((b, idx) => ({
-                  id: b.id || idx + 1,
-                  title: b.title || "",
-                  text: b.text || "",
-                  image: b.image || ""
-              }))
-            : structuredClone(defaultState.banners);
+        if (cfgRes?.data) {
+            state.config = {
+                brandName: cfgRes.data.brand_name || DEFAULT_LOGO,
+                ribbonText: cfgRes.data.ribbon_text ?? DEFAULT_RIBBON,
+                whatsapp: cfgRes.data.whatsapp || DEFAULT_WHATSAPP,
+                instagram: cfgRes.data.instagram || DEFAULT_INSTAGRAM,
+                logo: cfgRes.data.logo || DEFAULT_LOGO
+            };
+            state.layout.catalogCols = cfgRes.data.catalog_cols || "auto";
+        }
 
-        const products = Array.isArray(parsed.products)
-            ? parsed.products.map((p) => ({
-                  ...p,
-                  category: p.category || categories[0] || "Dulce",
-                  images: Array.isArray(p.images) ? p.images : []
-              }))
-            : structuredClone(defaultState.products);
+        const catNameById = new Map();
+        categoryIdByName = new Map();
+        if (Array.isArray(catRes?.data) && catRes.data.length) {
+            state.categories = catRes.data.map((c) => {
+                catNameById.set(c.id, c.name);
+                categoryIdByName.set(c.name, c.id);
+                return c.name;
+            });
+        }
 
-        const customBlocks = Array.isArray(parsed.customBlocks)
-            ? parsed.customBlocks.map((b, idx) => ({
-                  ...b,
-                  x: typeof b.x === "number" ? b.x : 40 + (idx % 4) * 30,
-                  y: typeof b.y === "number" ? b.y : 40 + (idx % 4) * 30,
-                  z: typeof b.z === "number" ? b.z : 10 + idx
-              }))
-            : [];
+        if (Array.isArray(prodRes?.data)) {
+            state.products = prodRes.data.map((p) => ({
+                id: p.id,
+                category: catNameById.get(p.category_id) || state.categories[0] || "Dulce",
+                name: p.name || "",
+                price: Number(p.price) || 0,
+                desc: p.description || "",
+                images: Array.isArray(p.images) ? p.images : []
+            }));
+        }
 
-        const pageCanvases = {
-            index: Array.isArray(parsed.pageCanvases?.index)
-                ? parsed.pageCanvases.index
-                : structuredClone(DEFAULT_PAGE_CANVASES.index),
-            nosotros: Array.isArray(parsed.pageCanvases?.nosotros)
-                ? parsed.pageCanvases.nosotros
-                : structuredClone(DEFAULT_PAGE_CANVASES.nosotros)
-        };
+        if (Array.isArray(banRes?.data)) {
+            state.banners = banRes.data.map((b) => ({
+                id: b.id,
+                title: b.title || "",
+                text: b.text || "",
+                image: b.image || ""
+            }));
+        }
 
-        return {
-            config: { ...defaultState.config, ...(parsed.config || {}) },
-            customBlocks,
-            layout: normalizeLayout(parsed.layout),
-            pageCanvases,
-            banners,
-            categories,
-            products,
-            cart: parsed.cart && typeof parsed.cart === "object" ? parsed.cart : {}
-        };
-    } catch {
-        return structuredClone(defaultState);
+        if (Array.isArray(secRes?.data) && secRes.data.length) {
+            state.layout = normalizeLayout({
+                catalogCols: cfgRes?.data?.catalog_cols || state.layout.catalogCols,
+                sections: secRes.data.map((s) => ({
+                    id: s.id,
+                    label: s.label,
+                    isSpacer: Boolean(s.is_spacer),
+                    visible: Boolean(s.visible),
+                    spacing: s.spacing || "md",
+                    width: s.width ?? 1080,
+                    height: s.height ?? 120,
+                    contentType: s.content_type || "blank",
+                    text: s.text || "",
+                    src: s.src || ""
+                }))
+            });
+        }
+
+        if (Array.isArray(blkRes?.data)) {
+            state.customBlocks = blkRes.data.map((b) => ({
+                id: b.id,
+                type: b.type || "text",
+                text: b.text || "",
+                src: b.src || "",
+                size: b.size || "sm",
+                shape: b.shape || "rounded",
+                x: Number(b.x) || 40,
+                y: Number(b.y) || 40,
+                z: Number(b.z) || 10,
+                customW: b.custom_w ?? null,
+                customH: b.custom_h ?? null
+            }));
+        }
+
+        if (Array.isArray(canvRes?.data)) {
+            const indexItems = [];
+            const nosotrosItems = [];
+            canvRes.data.forEach((it) => {
+                const mapped = {
+                    id: it.id,
+                    type: it.type || "text",
+                    text: it.text || "",
+                    src: it.src || "",
+                    x: Number(it.x) || 36,
+                    y: Number(it.y) || 36,
+                    w: Number(it.w) || 360,
+                    h: Number(it.h) || 165,
+                    z: Number(it.z) || 10
+                };
+                if (it.page_key === "index") indexItems.push(mapped);
+                else nosotrosItems.push(mapped);
+            });
+            state.pageCanvases = {
+                index: indexItems,
+                nosotros: nosotrosItems
+            };
+        }
+    } catch (err) {
+        console.error("Error cargando datos desde Supabase:", err);
+    }
+}
+
+async function syncAllToSupabase() {
+    if (!sb || !isAdminAuthenticated) return false;
+    try {
+        // 1. Configuración general
+        const { error: cfgErr } = await sb.from("site_config").upsert({
+            id: 1,
+            brand_name: state.config.brandName,
+            ribbon_text: state.config.ribbonText ?? "",
+            whatsapp: state.config.whatsapp,
+            instagram: state.config.instagram,
+            logo: state.config.logo,
+            catalog_cols: state.layout.catalogCols || "auto",
+            updated_at: new Date().toISOString()
+        });
+        if (cfgErr) throw cfgErr;
+
+        // 2. Categorías
+        const { data: existingCats } = await sb.from("categories").select("id,name");
+        const existingCatNames = new Set((existingCats || []).map((c) => c.name));
+        const currentCatNames = new Set(state.categories);
+
+        const catUpserts = state.categories.map((name, idx) => ({
+            name,
+            sort_order: idx
+        }));
+        if (catUpserts.length) {
+            const { error } = await sb.from("categories").upsert(catUpserts, { onConflict: "name" });
+            if (error) throw error;
+        }
+        for (const old of existingCats || []) {
+            if (!currentCatNames.has(old.name)) {
+                await sb.from("categories").delete().eq("id", old.id);
+            }
+        }
+        const { data: refreshedCats } = await sb.from("categories").select("id,name");
+        categoryIdByName = new Map((refreshedCats || []).map((c) => [c.name, c.id]));
+
+        // 3. Productos
+        const { data: existingProds } = await sb.from("products").select("id");
+        const keepProdIds = new Set();
+        for (const p of state.products) {
+            const payload = {
+                category_id: categoryIdByName.get(p.category) || null,
+                name: p.name,
+                price: Number(p.price) || 0,
+                description: p.desc || "",
+                images: Array.isArray(p.images) ? p.images : [],
+                updated_at: new Date().toISOString()
+            };
+            if (typeof p.id === "number" && p.id < 1000000000000) {
+                const { error } = await sb.from("products").upsert({ id: p.id, ...payload });
+                if (error) throw error;
+                keepProdIds.add(p.id);
+            } else {
+                const { data: inserted, error } = await sb.from("products").insert(payload).select("id").single();
+                if (error) throw error;
+                p.id = inserted.id;
+                keepProdIds.add(inserted.id);
+            }
+        }
+        for (const old of existingProds || []) {
+            if (!keepProdIds.has(old.id)) {
+                await sb.from("products").delete().eq("id", old.id);
+            }
+        }
+
+        // 4. Banners
+        const { data: existingBanners } = await sb.from("banners").select("id");
+        const keepBannerIds = new Set();
+        for (let i = 0; i < state.banners.length; i++) {
+            const b = state.banners[i];
+            const payload = {
+                title: b.title || "",
+                text: b.text || "",
+                image: b.image || "",
+                sort_order: i
+            };
+            if (typeof b.id === "number" && b.id < 1000000000000) {
+                const { error } = await sb.from("banners").upsert({ id: b.id, ...payload });
+                if (error) throw error;
+                keepBannerIds.add(b.id);
+            } else {
+                const { data: inserted, error } = await sb.from("banners").insert(payload).select("id").single();
+                if (error) throw error;
+                b.id = inserted.id;
+                keepBannerIds.add(inserted.id);
+            }
+        }
+        for (const old of existingBanners || []) {
+            if (!keepBannerIds.has(old.id)) {
+                await sb.from("banners").delete().eq("id", old.id);
+            }
+        }
+
+        // 5. Layout sections
+        const { data: existingSecs } = await sb.from("layout_sections").select("id");
+        const keepSecIds = new Set(state.layout.sections.map((s) => s.id));
+        const secUpserts = state.layout.sections.map((s, idx) => ({
+            id: s.id,
+            label: s.label || "Sección",
+            is_spacer: Boolean(s.isSpacer),
+            visible: Boolean(s.visible),
+            spacing: ["sm", "md", "lg"].includes(s.spacing) ? s.spacing : "md",
+            sort_order: idx,
+            width: s.width ?? 1080,
+            height: s.height ?? 120,
+            content_type: s.contentType || "blank",
+            text: s.text || "",
+            src: s.src || ""
+        }));
+        if (secUpserts.length) {
+            const { error } = await sb.from("layout_sections").upsert(secUpserts);
+            if (error) throw error;
+        }
+        for (const old of existingSecs || []) {
+            if (!keepSecIds.has(old.id)) {
+                await sb.from("layout_sections").delete().eq("id", old.id);
+            }
+        }
+
+        // 6. Recuadros flotantes
+        const { data: existingBlks } = await sb.from("custom_blocks").select("id");
+        const keepBlkIds = new Set(state.customBlocks.map((b) => b.id));
+        if (state.customBlocks.length) {
+            const blkUpserts = state.customBlocks.map((b) => ({
+                id: b.id,
+                type: b.type || "text",
+                text: b.text || "",
+                src: b.src || "",
+                size: b.size || "sm",
+                shape: b.shape || "rounded",
+                x: Math.round(Number(b.x) || 0),
+                y: Math.round(Number(b.y) || 0),
+                z: Math.round(Number(b.z) || 10),
+                custom_w: b.customW ? Math.round(Number(b.customW)) : null,
+                custom_h: b.customH ? Math.round(Number(b.customH)) : null
+            }));
+            const { error } = await sb.from("custom_blocks").upsert(blkUpserts);
+            if (error) throw error;
+        }
+        for (const old of existingBlks || []) {
+            if (!keepBlkIds.has(old.id)) {
+                await sb.from("custom_blocks").delete().eq("id", old.id);
+            }
+        }
+
+        // 7. Lienzos libres (index y nosotros)
+        const { data: existingCanvas } = await sb.from("canvas_items").select("id");
+        const allCanvasItems = [
+            ...(state.pageCanvases.index || []).map((it) => ({ ...it, page_key: "index" })),
+            ...(state.pageCanvases.nosotros || []).map((it) => ({ ...it, page_key: "nosotros" }))
+        ];
+        const keepCanvasIds = new Set(allCanvasItems.map((it) => it.id));
+        if (allCanvasItems.length) {
+            const canvasUpserts = allCanvasItems.map((it) => ({
+                id: it.id,
+                page_key: it.page_key,
+                type: it.type || "text",
+                text: it.text || "",
+                src: it.src || "",
+                x: Math.round(Number(it.x) || 0),
+                y: Math.round(Number(it.y) || 0),
+                w: Math.round(Number(it.w) || 320),
+                h: Math.round(Number(it.h) || 160),
+                z: Math.round(Number(it.z) || 10)
+            }));
+            const { error } = await sb.from("canvas_items").upsert(canvasUpserts);
+            if (error) throw error;
+        }
+        for (const old of existingCanvas || []) {
+            if (!keepCanvasIds.has(old.id)) {
+                await sb.from("canvas_items").delete().eq("id", old.id);
+            }
+        }
+
+        return true;
+    } catch (err) {
+        console.error("Error guardando en Supabase:", err);
+        alert("No se pudo guardar en Supabase. Revisá que tu sesión esté activa.");
+        return false;
     }
 }
 
 function saveState() {
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        return true;
-    } catch {
-        alert("No se pudo guardar: el almacenamiento del navegador está lleno. Probá borrar imágenes muy pesadas.");
-        return false;
-    }
+    saveCartToStorage();
+    if (!isAdminAuthenticated || !sb) return true;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+        syncAllToSupabase();
+    }, 350);
+    return true;
 }
 
 function formatPrice(amount) {
@@ -895,7 +1174,6 @@ function addCustomTextBlock() {
     newEl?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-/* Espacio en blanco REAL (100% transparente y moldeable ancho/alto) */
 function addCustomBlankBlock() {
     const id = `spacer-${Date.now()}`;
     state.layout.sections.push({
@@ -1113,7 +1391,6 @@ function applyLayoutToStorefront() {
 
     const editingSections = isAdminAuthenticated && isLiveEditorActive;
 
-    // 1. Ordenar secciones base + espacios en blanco reales (100% transparentes y moldeables ancho/alto)
     container.querySelectorAll(":scope > .spacer-section-item").forEach((el) => el.remove());
 
     state.layout.sections.forEach((sec, idx) => {
@@ -1225,13 +1502,11 @@ function applyLayoutToStorefront() {
         }
     });
 
-    // 2. Renderizar recuadros FLOTANTES LIBRES
     container.querySelectorAll(".custom-block-section").forEach((el) => el.remove());
     state.customBlocks.forEach((block) => {
         container.appendChild(createFloatingBlockElement(block, editingSections));
     });
 
-    // 3. Ajustar alto mínimo del contenedor para que nada quede cortado al fondo
     updateStorefrontMinHeight();
 
     document.body.classList.toggle("is-editing-layout", editingSections);
@@ -1242,19 +1517,38 @@ function applyLayoutToStorefront() {
     renderPageCanvases();
 }
 
-function requireAdminAuth(onSuccess) {
+async function requireAdminAuth(onSuccess) {
     if (isAdminAuthenticated) {
         onSuccess();
         return;
     }
-    const pin = prompt("Ingresá la contraseña de administración:");
-    if (pin === ADMIN_PIN) {
+    if (!sb) {
+        alert("Supabase no está cargado.");
+        return;
+    }
+    const { data: sessionData } = await sb.auth.getSession();
+    if (sessionData?.session) {
         isAdminAuthenticated = true;
         document.getElementById("story-admin-toolbar")?.classList.remove("hidden");
         onSuccess();
-    } else if (pin !== null) {
-        alert("Contraseña incorrecta.");
+        return;
     }
+    const email = prompt("Ingresá tu email de administrador:");
+    if (!email) return;
+    const password = prompt("Ingresá tu contraseña:");
+    if (!password) return;
+
+    const { error } = await sb.auth.signInWithPassword({
+        email: email.trim(),
+        password
+    });
+    if (error) {
+        alert("Credenciales incorrectas: " + error.message);
+        return;
+    }
+    isAdminAuthenticated = true;
+    document.getElementById("story-admin-toolbar")?.classList.remove("hidden");
+    onSuccess();
 }
 
 function setLiveEditorMode(active) {
@@ -1446,7 +1740,7 @@ document.getElementById("product-list")?.addEventListener("click", (e) => {
     if (add) {
         const k = String(add.dataset.addId);
         state.cart[k] = (state.cart[k] || 0) + 1;
-        saveState();
+        saveCartToStorage();
         renderCart();
         return;
     }
@@ -1467,11 +1761,15 @@ document.getElementById("cart-items")?.addEventListener("click", (e) => {
     if (inc) state.cart[id] = (state.cart[id] || 0) + 1;
     if (dec) { const n = (state.cart[id] || 0) - 1; if (n <= 0) delete state.cart[id]; else state.cart[id] = n; }
     if (rem) delete state.cart[id];
-    saveState();
+    saveCartToStorage();
     renderCart();
 });
 
-document.getElementById("clear-cart-btn")?.addEventListener("click", () => { state.cart = {}; saveState(); renderCart(); });
+document.getElementById("clear-cart-btn")?.addEventListener("click", () => {
+    state.cart = {};
+    saveCartToStorage();
+    renderCart();
+});
 
 document.getElementById("send-whatsapp-btn")?.addEventListener("click", () => {
     const entries = Object.entries(state.cart).filter(([, q]) => q > 0);
@@ -1534,15 +1832,15 @@ document.getElementById("save-config-btn")?.addEventListener("click", async () =
     const u = document.getElementById("cfg-logo-url").value.trim();
     if (f.files?.length) state.config.logo = await compressImageFile(f.files[0], 600, 0.85);
     else if (u) state.config.logo = u;
-    saveState();
+    const ok = await syncAllToSupabase();
     renderHeaderAndAdminInputs();
     renderAboutTeaser();
-    alert("Configuración guardada.");
+    if (ok) alert("Configuración guardada en Supabase.");
 });
 
-document.getElementById("reset-logo-btn")?.addEventListener("click", () => {
+document.getElementById("reset-logo-btn")?.addEventListener("click", async () => {
     state.config.logo = DEFAULT_LOGO;
-    saveState();
+    await syncAllToSupabase();
     renderHeaderAndAdminInputs();
 });
 
@@ -1566,17 +1864,17 @@ document.getElementById("save-banner-btn")?.addEventListener("click", async () =
     } else {
         state.banners.push({ id: Date.now(), title, text, image });
     }
-    saveState();
+    await syncAllToSupabase();
     renderBannerCarousel();
     renderAdminBanners();
     resetBannerForm();
 });
 
-document.getElementById("admin-banners")?.addEventListener("click", (e) => {
+document.getElementById("admin-banners")?.addEventListener("click", async (e) => {
     const up = e.target.closest("[data-banner-up]");
-    if (up) { const i = Number(up.dataset.bannerUp); [state.banners[i - 1], state.banners[i]] = [state.banners[i], state.banners[i - 1]]; saveState(); renderBannerCarousel(); renderAdminBanners(); return; }
+    if (up) { const i = Number(up.dataset.bannerUp); [state.banners[i - 1], state.banners[i]] = [state.banners[i], state.banners[i - 1]]; await syncAllToSupabase(); renderBannerCarousel(); renderAdminBanners(); return; }
     const down = e.target.closest("[data-banner-down]");
-    if (down) { const i = Number(down.dataset.bannerDown); [state.banners[i + 1], state.banners[i]] = [state.banners[i], state.banners[i + 1]]; saveState(); renderBannerCarousel(); renderAdminBanners(); return; }
+    if (down) { const i = Number(down.dataset.bannerDown); [state.banners[i + 1], state.banners[i]] = [state.banners[i], state.banners[i + 1]]; await syncAllToSupabase(); renderBannerCarousel(); renderAdminBanners(); return; }
     const edit = e.target.closest("[data-banner-edit]");
     if (edit) {
         const b = state.banners.find((x) => String(x.id) === String(edit.dataset.bannerEdit));
@@ -1591,29 +1889,29 @@ document.getElementById("admin-banners")?.addEventListener("click", (e) => {
         document.getElementById("banner-image-url").value = b.image?.startsWith("data:") ? "" : (b.image || "");
     }
     const del = e.target.closest("[data-banner-del]");
-    if (del) { state.banners = state.banners.filter((b) => String(b.id) !== String(del.dataset.bannerDel)); saveState(); renderBannerCarousel(); renderAdminBanners(); }
+    if (del) { state.banners = state.banners.filter((b) => String(b.id) !== String(del.dataset.bannerDel)); await syncAllToSupabase(); renderBannerCarousel(); renderAdminBanners(); }
 });
 
-document.getElementById("add-category-btn")?.addEventListener("click", () => {
+document.getElementById("add-category-btn")?.addEventListener("click", async () => {
     const inp = document.getElementById("new-category-name");
     const name = inp.value.trim();
     if (!name || state.categories.some((c) => c.toLowerCase() === name.toLowerCase())) return;
     state.categories.push(name);
     inp.value = "";
-    saveState();
+    await syncAllToSupabase();
     renderCategories();
 });
 
-document.getElementById("admin-categories")?.addEventListener("click", (e) => {
+document.getElementById("admin-categories")?.addEventListener("click", async (e) => {
     const up = e.target.closest("[data-cat-up]");
-    if (up) { const i = Number(up.dataset.catUp); [state.categories[i - 1], state.categories[i]] = [state.categories[i], state.categories[i - 1]]; saveState(); renderCategories(); renderCatalog(); return; }
+    if (up) { const i = Number(up.dataset.catUp); [state.categories[i - 1], state.categories[i]] = [state.categories[i], state.categories[i - 1]]; await syncAllToSupabase(); renderCategories(); renderCatalog(); return; }
     const down = e.target.closest("[data-cat-down]");
-    if (down) { const i = Number(down.dataset.catDown); [state.categories[i + 1], state.categories[i]] = [state.categories[i], state.categories[i + 1]]; saveState(); renderCategories(); renderCatalog(); return; }
+    if (down) { const i = Number(down.dataset.catDown); [state.categories[i + 1], state.categories[i]] = [state.categories[i], state.categories[i + 1]]; await syncAllToSupabase(); renderCategories(); renderCatalog(); return; }
     const del = e.target.closest("[data-cat-del]");
     if (del && state.categories.length > 1) {
         const removed = state.categories.splice(Number(del.dataset.catDel), 1)[0];
         state.products.forEach((p) => { if (p.category === removed) p.category = state.categories[0]; });
-        saveState();
+        await syncAllToSupabase();
         renderCategories();
         renderCatalog();
         renderAdminProducts();
@@ -1655,14 +1953,14 @@ document.getElementById("add-product-btn")?.addEventListener("click", async () =
         state.products.push({ id, category, name, price, desc, images });
         carouselIndices[id] = 0;
     }
-    saveState();
+    await syncAllToSupabase();
     renderCatalog();
     renderCart();
     renderAdminProducts();
     resetProductForm();
 });
 
-document.getElementById("admin-products")?.addEventListener("click", (e) => {
+document.getElementById("admin-products")?.addEventListener("click", async (e) => {
     const edit = e.target.closest("[data-edit-id]");
     if (edit) {
         const p = state.products.find((x) => String(x.id) === String(edit.dataset.editId));
@@ -1684,7 +1982,8 @@ document.getElementById("admin-products")?.addEventListener("click", (e) => {
         const id = String(del.dataset.delId);
         state.products = state.products.filter((p) => String(p.id) !== id);
         delete state.cart[id];
-        saveState();
+        saveCartToStorage();
+        await syncAllToSupabase();
         renderCatalog();
         renderCart();
         renderAdminProducts();
@@ -1699,7 +1998,7 @@ document.getElementById("canvas-page-select")?.addEventListener("change", (e) =>
 document.getElementById("admin-add-story-text")?.addEventListener("click", () => addCanvasText(document.getElementById("canvas-page-select").value));
 document.getElementById("admin-story-img-file")?.addEventListener("change", (e) => { if (e.target.files?.length) addCanvasImages(e.target.files, document.getElementById("canvas-page-select").value); });
 document.getElementById("story-item-select")?.addEventListener("change", (e) => { selectedStoryItemId = e.target.value; renderStoryInspector(); renderPageCanvases(); });
-document.getElementById("story-apply-item-btn")?.addEventListener("click", () => {
+document.getElementById("story-apply-item-btn")?.addEventListener("click", async () => {
     const pageKey = document.getElementById("canvas-page-select").value;
     const item = getCanvasItems(pageKey).find((i) => i.id === selectedStoryItemId);
     if (!item) return;
@@ -1708,30 +2007,33 @@ document.getElementById("story-apply-item-btn")?.addEventListener("click", () =>
     item.w = Math.max(80, Number(document.getElementById("story-width").value) || 240);
     item.h = Math.max(60, Number(document.getElementById("story-height").value) || 160);
     if (item.type === "text") item.text = document.getElementById("story-item-text").value;
-    saveState();
+    await syncAllToSupabase();
     renderPageCanvases();
 });
-document.getElementById("story-bring-front-btn")?.addEventListener("click", () => {
+document.getElementById("story-bring-front-btn")?.addEventListener("click", async () => {
     const pageKey = document.getElementById("canvas-page-select").value;
     const items = getCanvasItems(pageKey);
     const item = items.find((i) => i.id === selectedStoryItemId);
     if (!item) return;
     item.z = Math.max(10, ...items.map((n) => Number(n.z) || 10)) + 1;
-    saveState();
+    await syncAllToSupabase();
     renderPageCanvases();
 });
-document.getElementById("story-delete-item-btn")?.addEventListener("click", () => {
+document.getElementById("story-delete-item-btn")?.addEventListener("click", async () => {
     const pageKey = document.getElementById("canvas-page-select").value;
     state.pageCanvases[pageKey] = getCanvasItems(pageKey).filter((i) => i.id !== selectedStoryItemId);
     selectedStoryItemId = state.pageCanvases[pageKey][0]?.id || null;
-    saveState();
+    await syncAllToSupabase();
     renderPageCanvases();
     renderStoryInspector();
 });
 
 document.getElementById("story-add-text-btn")?.addEventListener("click", () => addCanvasText("nosotros"));
 document.getElementById("story-upload-img-input")?.addEventListener("change", (e) => { if (e.target.files?.length) addCanvasImages(e.target.files, "nosotros"); });
-document.getElementById("story-save-canvas-btn")?.addEventListener("click", () => { saveState(); alert("Lienzo guardado."); });
+document.getElementById("story-save-canvas-btn")?.addEventListener("click", async () => {
+    const ok = await syncAllToSupabase();
+    if (ok) alert("Lienzo guardado en Supabase.");
+});
 
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -1755,15 +2057,20 @@ document.getElementById("brand-logo")?.addEventListener("click", () => {
     logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 1500);
 });
 
-ensureLiveBlankButton();
-initTreatRain();
-renderHeaderAndAdminInputs();
-renderAboutTeaser();
-renderBannerCarousel();
-renderCategories();
-renderCatalog();
-renderCart();
-renderAdminBanners();
-renderAdminProducts();
-applyLayoutToStorefront();
-renderStoryInspector();
+async function initApp() {
+    ensureLiveBlankButton();
+    initTreatRain();
+    await loadStateFromSupabase();
+    renderHeaderAndAdminInputs();
+    renderAboutTeaser();
+    renderBannerCarousel();
+    renderCategories();
+    renderCatalog();
+    renderCart();
+    renderAdminBanners();
+    renderAdminProducts();
+    applyLayoutToStorefront();
+    renderStoryInspector();
+}
+
+initApp();
