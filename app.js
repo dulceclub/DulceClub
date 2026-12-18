@@ -6,6 +6,7 @@ const sb = window.supabase
 
 const CART_STORAGE_KEY = "dulce_club_cart_v2";
 const EXTRAS_STORAGE_KEY = "dulce_club_extras_v1";
+const STATS_STORAGE_KEY = "dulce_club_stats_v1";
 const DEFAULT_LOGO = "LogoDulce.png";
 const DEFAULT_WHATSAPP = "5493454961661";
 const DEFAULT_INSTAGRAM = "https://www.instagram.com/dulce_club_/";
@@ -46,18 +47,7 @@ const DEFAULT_LAYOUT = {
 
 const DEFAULT_PAGE_CANVASES = {
     index: [],
-    nosotros: [
-        {
-            id: "nos-txt-1",
-            type: "text",
-            text: "Dulce Club nació con la idea de hornear cosas simples, lindas y hechas con calma.",
-            x: 36,
-            y: 36,
-            w: 440,
-            h: 190,
-            z: 10
-        }
-    ]
+    nosotros: []
 };
 
 const defaultState = {
@@ -116,8 +106,70 @@ const carouselIndices = {};
 // Estado temporal del modal de "Hacé tu propia torta"
 let activeCakeProductId = null;
 let cakeBuilderTiers = 1;
-let cakeBuilderFillings = new Set();
+let cakeBuilderFillingCounts = {}; // { [fillingId]: count }
 let cakeBuilderToppers = new Set();
+let cakeReferencePhotoDataUrl = "";
+let cakeReferencePhotoName = "";
+
+// Estadísticas locales
+let statsData = loadStatsFromStorage();
+
+function loadStatsFromStorage() {
+    try {
+        const raw = localStorage.getItem(STATS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return {
+            visits: Number(parsed?.visits) || 0,
+            ordersSent: Number(parsed?.ordersSent) || 0,
+            productSelections: parsed?.productSelections && typeof parsed.productSelections === "object"
+                ? parsed.productSelections
+                : {}
+        };
+    } catch {
+        return { visits: 0, ordersSent: 0, productSelections: {} };
+    }
+}
+
+function saveStatsToStorage() {
+    try {
+        localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(statsData));
+    } catch {
+        // Ignorar
+    }
+}
+
+function recordVisitStat() {
+    statsData.visits = (Number(statsData.visits) || 0) + 1;
+    saveStatsToStorage();
+}
+
+function recordProductSelectionStat(name, qty = 1) {
+    if (!name) return;
+    statsData.productSelections[name] = (Number(statsData.productSelections[name]) || 0) + Number(qty || 1);
+    saveStatsToStorage();
+}
+
+function recordOrderSentStat() {
+    statsData.ordersSent = (Number(statsData.ordersSent) || 0) + 1;
+    saveStatsToStorage();
+}
+
+function renderStatsView() {
+    const visitsEl = document.getElementById("stat-visits");
+    const ordersEl = document.getElementById("stat-orders-sent");
+    const topEl = document.getElementById("stat-top-product");
+    if (visitsEl) visitsEl.textContent = String(statsData.visits || 0);
+    if (ordersEl) ordersEl.textContent = String(statsData.ordersSent || 0);
+    if (topEl) {
+        const entries = Object.entries(statsData.productSelections || {});
+        if (!entries.length) {
+            topEl.textContent = "—";
+        } else {
+            entries.sort((a, b) => Number(b[1]) - Number(a[1]));
+            topEl.textContent = `${entries[0][0]} (${entries[0][1]})`;
+        }
+    }
+}
 
 /* --------------------------------------------------------------------------
    Validación de fecha mínima (hoy / +5 días tortas) y horario (08:30-18:30)
@@ -149,10 +201,6 @@ function cartHasCakeOrder() {
 
 function getRequiredLeadDays() {
     return cartHasCakeOrder() ? CAKE_LEAD_DAYS : 0;
-}
-
-function getMinDeliveryDateIso() {
-    return getLocalIsoDateWithOffset(getRequiredLeadDays());
 }
 
 function isWithinBusinessHours(timeStr) {
@@ -264,7 +312,7 @@ function clearCanvasDirty() {
 }
 
 /* --------------------------------------------------------------------------
-   Pantalla de carga (Loading Overlay)
+   Pantalla de carga
    -------------------------------------------------------------------------- */
 function showLoading(message = "Cargando Dulce Club...") {
     const el = document.getElementById("loading-overlay");
@@ -304,7 +352,7 @@ function saveCartToStorage() {
     try {
         localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.cart));
     } catch {
-        // Ignorar si localStorage no está disponible
+        // Ignorar
     }
 }
 
@@ -390,16 +438,9 @@ function normalizeLayout(rawLayout) {
     return { catalogCols: cols, sections: ordered };
 }
 
-function updateNosotrosAdminVisibility() {
-    const toolbar = document.getElementById("story-admin-toolbar");
-    if (!toolbar) return;
-    if (isAdminAuthenticated) {
-        toolbar.hidden = false;
-        toolbar.classList.remove("hidden");
-    } else {
-        toolbar.hidden = true;
-        toolbar.classList.add("hidden");
-    }
+function updateCanvasEditingClass() {
+    const canEditCanvas = isAdminAuthenticated && (isLiveEditorActive || activeCanvasPage === "nosotros");
+    document.body.classList.toggle("is-canvas-editing", canEditCanvas);
 }
 
 async function loadStateFromSupabase() {
@@ -412,7 +453,7 @@ async function loadStateFromSupabase() {
     }
 
     if (!sb) {
-        updateNosotrosAdminVisibility();
+        updateCanvasEditingClass();
         return;
     }
 
@@ -438,7 +479,7 @@ async function loadStateFromSupabase() {
         ]);
 
         isAdminAuthenticated = Boolean(sessionRes?.data?.session);
-        updateNosotrosAdminVisibility();
+        updateCanvasEditingClass();
 
         if (cfgRes?.data) {
             state.config = {
@@ -768,14 +809,6 @@ async function syncAllToSupabase() {
     }
 }
 
-function saveState() {
-    saveCartToStorage();
-    saveExtrasFallback();
-    if (!isAdminAuthenticated || !sb) return true;
-    markCanvasDirty();
-    return true;
-}
-
 function formatPrice(amount) {
     return new Intl.NumberFormat("es-AR", {
         style: "currency",
@@ -874,6 +907,73 @@ function attachLongPressDelete(element, onConfirmDelete) {
 function initTreatRain() {
     const container = document.getElementById("treat-rain");
     if (container) container.innerHTML = "";
+}
+
+/* Asegura que nosotros.html tenga botón de carrito funcional sin tocar su estructura visual */
+function ensureNosotrosCartButton() {
+    if (activeCanvasPage !== "nosotros") return;
+    const header = document.querySelector("header.topbar");
+    if (!header) return;
+
+    const existingLink = header.querySelector("a.header-cart-btn");
+    if (existingLink) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "header-cart-btn";
+        btn.id = "header-cart-btn";
+        btn.setAttribute("aria-label", "Abrir carrito");
+        btn.innerHTML = `
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="21" r="1"></circle>
+                <circle cx="20" cy="21" r="1"></circle>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+            <span>Tu pedido</span>
+            <span class="header-cart-count" id="header-cart-count">0</span>
+        `;
+        existingLink.replaceWith(btn);
+    }
+
+    if (!document.getElementById("cart-backdrop")) {
+        const backdrop = document.createElement("div");
+        backdrop.className = "cart-backdrop hidden";
+        backdrop.id = "cart-backdrop";
+        document.body.appendChild(backdrop);
+    }
+
+    if (!document.getElementById("cart-drawer")) {
+        const drawer = document.createElement("aside");
+        drawer.className = "cart-drawer hidden";
+        drawer.id = "cart-drawer";
+        drawer.setAttribute("aria-label", "Carrito de compras");
+        drawer.innerHTML = `
+            <div class="cart-header">
+                <h2>Tu pedido</h2>
+                <div class="cart-header-actions">
+                    <button class="btn-link" type="button" id="clear-cart-btn">Vaciar</button>
+                    <button class="close-drawer-btn" type="button" id="close-cart-btn" aria-label="Cerrar carrito">×</button>
+                </div>
+            </div>
+            <ul id="cart-items" class="cart-list"></ul>
+            <div class="cart-total">
+                <span>Total</span>
+                <strong id="cart-total-amount">$0</strong>
+            </div>
+            <form id="customer-form" class="customer-form" novalidate>
+                <label for="delivery-date">Fecha de entrega / retiro</label>
+                <input id="delivery-date" type="date" required />
+                <label for="delivery-time">Hora aproximada</label>
+                <input id="delivery-time" type="time" required />
+                <small id="delivery-schedule-hint" class="cart-item-details"></small>
+                <label for="customer-name">Tu nombre</label>
+                <input id="customer-name" type="text" placeholder="Ej: Lucía" autocomplete="name" />
+                <label for="customer-note">Aclaraciones</label>
+                <input id="customer-note" type="text" placeholder="Ej: sin frutos secos, dedicatoria..." />
+                <button type="button" class="btn-primary" id="send-whatsapp-btn">Enviar pedido por WhatsApp</button>
+            </form>
+        `;
+        document.body.appendChild(drawer);
+    }
 }
 
 function renderHeaderAndAdminInputs() {
@@ -1096,6 +1196,51 @@ function renderCatalog() {
     });
 }
 
+/* --------------------------------------------------------------------------
+   Personalizador de tortas: pisos + contador de rellenos por piso + foto
+   -------------------------------------------------------------------------- */
+function getTotalFillingUnits() {
+    return Object.values(cakeBuilderFillingCounts).reduce((sum, n) => sum + (Number(n) || 0), 0);
+}
+
+function renderCakeFillingCounters() {
+    const prod = state.products.find((p) => String(p.id) === String(activeCakeProductId));
+    const cfg = prod?.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true };
+    const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
+    const fillingsSec = document.getElementById("cake-fillings-section");
+    const fillingsList = document.getElementById("cake-fillings-list");
+    const helpEl = document.getElementById("cake-fillings-help");
+
+    const requiredUnits = cfg.allowTiers !== false ? cakeBuilderTiers : 1;
+    const currentUnits = getTotalFillingUnits();
+
+    fillingsSec?.classList.toggle("hidden", !cfg.allowFillings || !(opts.fillings || []).length);
+    if (helpEl) {
+        helpEl.textContent = `Elegí ${requiredUnits} ${requiredUnits === 1 ? "relleno" : "rellenos"} en total (pueden ser iguales o distintos, ej: 2 de dulce de leche). Seleccionados: ${currentUnits}/${requiredUnits}.`;
+    }
+
+    if (!fillingsList) return;
+    fillingsList.innerHTML = (opts.fillings || []).map((f) => {
+        const count = Number(cakeBuilderFillingCounts[f.id]) || 0;
+        const canInc = currentUnits < requiredUnits;
+        return `
+            <div class="cake-tier-filling-group">
+                <div class="cat-manage-row" style="border:none;padding:0;background:transparent;">
+                    <div style="text-align:left;">
+                        <strong>${escapeHtml(f.name)}</strong>
+                        <small class="cake-option-price">${f.price > 0 ? `+${formatPrice(f.price)} c/u` : "Incluido"}</small>
+                    </div>
+                    <div class="qty-controls">
+                        <button type="button" class="qty-btn" data-cake-fill-dec="${escapeAttr(f.id)}" ${count <= 0 ? "disabled" : ""}>−</button>
+                        <span>${count}</span>
+                        <button type="button" class="qty-btn" data-cake-fill-inc="${escapeAttr(f.id)}" ${!canInc ? "disabled" : ""}>+</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
 function openCakeBuilder(prodId) {
     const prod = state.products.find((p) => String(p.id) === String(prodId));
     if (!prod) return;
@@ -1103,11 +1248,17 @@ function openCakeBuilder(prodId) {
     showLoading("Abriendo personalizador...");
     activeCakeProductId = prod.id;
     cakeBuilderTiers = 1;
-    cakeBuilderFillings = new Set();
+    cakeBuilderFillingCounts = {};
     cakeBuilderToppers = new Set();
+    cakeReferencePhotoDataUrl = "";
+    cakeReferencePhotoName = "";
 
-    const cfg = prod.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true };
     const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
+    const cfg = prod.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true };
+
+    if (cfg.allowFillings !== false && (opts.fillings || []).length) {
+        cakeBuilderFillingCounts[opts.fillings[0].id] = 1;
+    }
 
     document.getElementById("cake-base-name").textContent = prod.name;
     document.getElementById("cake-base-desc").textContent = prod.desc || "";
@@ -1122,20 +1273,7 @@ function openCakeBuilder(prodId) {
             : `(Máx. ${opts.maxTiers} pisos)`;
     }
 
-    const fillingsSec = document.getElementById("cake-fillings-section");
-    const fillingsList = document.getElementById("cake-fillings-list");
-    fillingsSec?.classList.toggle("hidden", !cfg.allowFillings || !(opts.fillings || []).length);
-    if (fillingsList) {
-        fillingsList.innerHTML = (opts.fillings || []).map((f) => `
-            <label class="cake-option-card">
-                <span class="cake-option-left">
-                    <input type="checkbox" data-cake-filling="${escapeAttr(f.id)}" />
-                    <span>${escapeHtml(f.name)}</span>
-                </span>
-                <span class="cake-option-price">${f.price > 0 ? `+${formatPrice(f.price)}` : "Incluido"}</span>
-            </label>
-        `).join("");
-    }
+    renderCakeFillingCounters();
 
     const toppersSec = document.getElementById("cake-toppers-section");
     const toppersList = document.getElementById("cake-toppers-list");
@@ -1152,8 +1290,14 @@ function openCakeBuilder(prodId) {
         `).join("");
     }
 
+    const refInput = document.getElementById("cake-ref-photo");
+    if (refInput) refInput.value = "";
+    document.getElementById("cake-ref-preview-wrap")?.classList.add("hidden");
+
     updateCakeBuilderTotal();
 
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
     document.getElementById("cake-modal-backdrop")?.classList.remove("hidden");
     document.getElementById("cake-builder-modal")?.classList.remove("hidden");
     hideLoading(180);
@@ -1162,22 +1306,26 @@ function openCakeBuilder(prodId) {
 function closeCakeBuilder() {
     document.getElementById("cake-modal-backdrop")?.classList.add("hidden");
     document.getElementById("cake-builder-modal")?.classList.add("hidden");
+    document.documentElement.style.overflow = "";
+    document.body.style.overflow = "";
     activeCakeProductId = null;
 }
 
 function updateCakeBuilderTotal() {
     const prod = state.products.find((p) => String(p.id) === String(activeCakeProductId));
-    if (!prod) return;
+    if (!prod) return 0;
     const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
     let total = Number(prod.price) || 0;
 
-    document.getElementById("cake-tier-count").textContent = String(cakeBuilderTiers);
+    const tierCountEl = document.getElementById("cake-tier-count");
+    if (tierCountEl) tierCountEl.textContent = String(cakeBuilderTiers);
     if (cakeBuilderTiers > 1) {
         total += (cakeBuilderTiers - 1) * (Number(opts.extraTierPrice) || 0);
     }
 
     (opts.fillings || []).forEach((f) => {
-        if (cakeBuilderFillings.has(f.id)) total += Number(f.price) || 0;
+        const cnt = Number(cakeBuilderFillingCounts[f.id]) || 0;
+        if (cnt > 0) total += cnt * (Number(f.price) || 0);
     });
     (opts.toppers || []).forEach((t) => {
         if (cakeBuilderToppers.has(t.id)) total += Number(t.price) || 0;
@@ -1250,6 +1398,7 @@ function renderCart() {
                 <div>
                     <strong>${escapeHtml(name)}</strong>
                     ${item.custom?.summary ? `<span class="cart-item-details">${escapeHtml(item.custom.summary)}</span>` : ""}
+                    ${item.custom?.referencePhotoName ? `<span class="cart-item-details">Foto adjunta: ${escapeHtml(item.custom.referencePhotoName)}</span>` : ""}
                     <small>${formatPrice(unitPrice)} c/u · Subtotal: ${formatPrice(sub)}</small>
                 </div>
                 <div class="qty-controls">
@@ -1268,12 +1417,15 @@ function renderCart() {
 }
 
 function addStandardToCart(prodId) {
+    const prod = state.products.find((p) => String(p.id) === String(prodId));
+    if (prod) recordProductSelectionStat(prod.name, 1);
     const key = String(prodId);
     const existing = state.cart.find((i) => i.key === key && !i.custom);
     if (existing) existing.qty += 1;
     else state.cart.push({ key, productId: prodId, qty: 1, custom: null });
     saveCartToStorage();
     renderCart();
+    renderStatsView();
 }
 
 function renderAdminBanners() {
@@ -1379,7 +1531,7 @@ function getCanvasItems(pageKey = activeCanvasPage) {
 
 function updateCanvasHeight(canvas, items, canEdit) {
     if (!items.length) {
-        canvas.style.minHeight = canEdit ? "420px" : "220px";
+        canvas.style.minHeight = canEdit ? "420px" : "120px";
         return;
     }
     const maxBottom = Math.max(...items.map((it) => (Number(it.y) || 0) + (Number(it.h) || 0)));
@@ -1390,10 +1542,8 @@ function updateCanvasHeight(canvas, items, canEdit) {
 function renderPageCanvases() {
     document.querySelectorAll(".free-canvas[data-canvas-page]").forEach((canvas) => {
         const pageKey = canvas.dataset.canvasPage;
-        if (pageKey === "index") return;
-
         const items = getCanvasItems(pageKey);
-        const canEdit = isAdminAuthenticated && pageKey === "nosotros";
+        const canEdit = isAdminAuthenticated && (isLiveEditorActive || pageKey === "nosotros");
         canvas.classList.toggle("is-canvas-editable", canEdit);
 
         canvas.innerHTML = "";
@@ -1420,9 +1570,8 @@ function renderPageCanvases() {
                 attachLongPressDelete(box, () => {
                     state.pageCanvases[pageKey] = getCanvasItems(pageKey).filter((i) => i.id !== item.id);
                     selectedStoryItemId = state.pageCanvases[pageKey][0]?.id || null;
-                    saveState();
+                    markCanvasDirty();
                     renderPageCanvases();
-                    renderStoryInspector();
                 });
             }
 
@@ -1441,10 +1590,6 @@ function renderPageCanvases() {
                     txt.addEventListener("input", () => {
                         item.text = txt.textContent;
                         markCanvasDirty();
-                        if (item.id === selectedStoryItemId) {
-                            const ta = document.getElementById("story-item-text");
-                            if (ta) ta.value = item.text;
-                        }
                     });
                 }
                 box.appendChild(txt);
@@ -1456,7 +1601,6 @@ function renderPageCanvases() {
 
                 activeCanvasPage = pageKey;
                 selectedStoryItemId = item.id;
-                renderStoryInspector();
                 document.querySelectorAll(".free-item").forEach((n) => n.classList.remove("is-selected"));
                 box.classList.add("is-selected");
 
@@ -1487,7 +1631,6 @@ function renderPageCanvases() {
                     window.removeEventListener("pointermove", onMove);
                     window.removeEventListener("pointerup", onUp);
                     markCanvasDirty();
-                    renderStoryInspector();
                 };
                 window.addEventListener("pointermove", onMove);
                 window.addEventListener("pointerup", onUp);
@@ -1498,36 +1641,6 @@ function renderPageCanvases() {
 
         updateCanvasHeight(canvas, items, canEdit);
     });
-}
-
-function renderStoryInspector() {
-    const pageSel = document.getElementById("canvas-page-select");
-    const itemSel = document.getElementById("story-item-select");
-    if (!itemSel) return;
-
-    const pageKey = pageSel?.value || activeCanvasPage;
-    const items = getCanvasItems(pageKey);
-    itemSel.innerHTML = items.map((it, i) => `
-        <option value="${it.id}">${i + 1}. ${it.type === "image" ? "Imagen" : "Párrafo"}</option>
-    `).join("");
-
-    const cur = items.find((i) => i.id === selectedStoryItemId) || items[0];
-    if (!cur) return;
-    selectedStoryItemId = cur.id;
-    itemSel.value = cur.id;
-
-    document.getElementById("story-pos-x").value = cur.x;
-    document.getElementById("story-pos-y").value = cur.y;
-    document.getElementById("story-width").value = cur.w;
-    document.getElementById("story-height").value = cur.h;
-
-    const wrap = document.getElementById("story-text-editor-wrap");
-    if (cur.type === "text") {
-        wrap?.classList.remove("hidden");
-        document.getElementById("story-item-text").value = cur.text || "";
-    } else {
-        wrap?.classList.add("hidden");
-    }
 }
 
 function compressImageFile(file, maxDim = MAX_IMAGE_DIMENSION, quality = IMAGE_JPEG_QUALITY) {
@@ -1569,7 +1682,6 @@ async function addCanvasText(pageKey = activeCanvasPage) {
     selectedStoryItemId = item.id;
     markCanvasDirty();
     renderPageCanvases();
-    renderStoryInspector();
 }
 
 async function addCanvasImages(files, pageKey = activeCanvasPage) {
@@ -1583,7 +1695,6 @@ async function addCanvasImages(files, pageKey = activeCanvasPage) {
     });
     markCanvasDirty();
     renderPageCanvases();
-    renderStoryInspector();
 }
 
 function getNextBlockZ() {
@@ -1642,6 +1753,10 @@ function updateStorefrontMinHeight() {
 }
 
 function addCustomTextBlock() {
+    if (activeCanvasPage === "nosotros") {
+        addCanvasText("nosotros");
+        return;
+    }
     const pos = getDefaultSpawnPosition();
     const id = `blk-txt-${Date.now()}`;
     state.customBlocks.push({
@@ -1658,9 +1773,6 @@ function addCustomTextBlock() {
     });
     markCanvasDirty();
     applyLayoutToStorefront();
-    const newEl = document.querySelector(`[data-section-id="${id}"] .custom-block-text`);
-    newEl?.focus();
-    newEl?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function addCustomBlankBlock() {
@@ -1679,16 +1791,17 @@ function addCustomBlankBlock() {
     });
     markCanvasDirty();
     applyLayoutToStorefront();
-    document.querySelector(`[data-section-id="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 async function addCustomImageBlocks(files) {
+    if (activeCanvasPage === "nosotros") {
+        await addCanvasImages(files, "nosotros");
+        return;
+    }
     const imgs = await Promise.all(Array.from(files).map((f) => compressImageFile(f)));
-    let lastId = null;
     imgs.forEach((src, i) => {
         const pos = getDefaultSpawnPosition();
         const id = `blk-img-${Date.now()}-${i}`;
-        lastId = id;
         state.customBlocks.push({
             id,
             type: "image",
@@ -1704,9 +1817,6 @@ async function addCustomImageBlocks(files) {
     });
     markCanvasDirty();
     applyLayoutToStorefront();
-    if (lastId) {
-        document.querySelector(`[data-section-id="${lastId}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
 }
 
 function deleteCustomBlock(blockId) {
@@ -1765,7 +1875,7 @@ function createFloatingBlockElement(block, editingSections) {
                 <option value="circle" ${shape === "circle" ? "selected" : ""}>Círculo</option>
             </select>
             <button class="section-tool-btn" type="button" data-sec-front="${block.id}" title="Mandar al frente">Al frente</button>
-            <button class="section-tool-btn" type="button" data-sec-back="${block.id}" title="Mandar atrás de los banners y secciones">Al fondo</button>
+            <button class="section-tool-btn" type="button" data-sec-back="${block.id}" title="Mandar atrás">Al fondo</button>
             <button class="section-tool-btn danger" type="button" data-sec-del="${block.id}" title="Eliminar">×</button>
         `;
         el.appendChild(bar);
@@ -1865,8 +1975,12 @@ function createFloatingBlockElement(block, editingSections) {
 }
 
 function applyLayoutToStorefront() {
+    updateCanvasEditingClass();
     const container = document.getElementById("storefront-sections");
-    if (!container) return;
+    if (!container) {
+        renderPageCanvases();
+        return;
+    }
 
     const colsMap = {
         auto: "repeat(auto-fill, minmax(245px, 1fr))",
@@ -2008,7 +2122,7 @@ function applyLayoutToStorefront() {
 
 async function requireAdminAuth(onSuccess) {
     if (isAdminAuthenticated) {
-        updateNosotrosAdminVisibility();
+        updateCanvasEditingClass();
         onSuccess();
         return;
     }
@@ -2019,7 +2133,7 @@ async function requireAdminAuth(onSuccess) {
     const { data: sessionData } = await sb.auth.getSession();
     if (sessionData?.session) {
         isAdminAuthenticated = true;
-        updateNosotrosAdminVisibility();
+        updateCanvasEditingClass();
         onSuccess();
         return;
     }
@@ -2039,8 +2153,44 @@ async function requireAdminAuth(onSuccess) {
         return;
     }
     isAdminAuthenticated = true;
-    updateNosotrosAdminVisibility();
+    updateCanvasEditingClass();
     onSuccess();
+}
+
+function setAdminSidebarOpen(open) {
+    document.getElementById("admin-sidebar")?.classList.toggle("hidden", !open);
+    document.getElementById("admin-sidebar-backdrop")?.classList.toggle("hidden", !open);
+}
+
+function switchAdminView(viewId, labelText) {
+    document.querySelectorAll("[data-admin-view-panel]").forEach((panel) => {
+        panel.classList.toggle("hidden", panel.id !== viewId);
+    });
+    document.querySelectorAll(".admin-nav-item").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.adminView === viewId);
+    });
+    const titleEl = document.getElementById("admin-active-title");
+    if (titleEl && labelText) titleEl.textContent = labelText;
+    if (viewId === "view-stats") renderStatsView();
+    setAdminSidebarOpen(false);
+}
+
+function positionAdminMenuButtonTopLeft() {
+    const btn = document.getElementById("admin-sidebar-toggle-btn");
+    if (!btn) return;
+    const adminPanel = document.getElementById("admin-panel");
+    const isAdminVisible = adminPanel && !adminPanel.classList.contains("hidden");
+    if (isAdminVisible) {
+        btn.style.position = "fixed";
+        btn.style.top = "18px";
+        btn.style.left = "18px";
+        btn.style.zIndex = "110";
+    } else {
+        btn.style.position = "";
+        btn.style.top = "";
+        btn.style.left = "";
+        btn.style.zIndex = "";
+    }
 }
 
 function setLiveEditorMode(active) {
@@ -2053,6 +2203,7 @@ function setLiveEditorMode(active) {
         document.getElementById("admin-panel")?.classList.add("hidden");
         document.getElementById("storefront-view")?.classList.remove("hidden");
     }
+    positionAdminMenuButtonTopLeft();
     applyLayoutToStorefront();
 }
 
@@ -2064,9 +2215,13 @@ function showAdminView() {
     isLiveEditorActive = false;
     applyLayoutToStorefront();
     document.getElementById("storefront-view")?.classList.add("hidden");
+    const mainEl = document.querySelector("main.about-page-main");
+    if (mainEl) mainEl.classList.add("hidden");
     document.getElementById("admin-panel")?.classList.remove("hidden");
+    positionAdminMenuButtonTopLeft();
     renderAdminCakeOptions();
-    renderStoryInspector();
+    renderStatsView();
+    switchAdminView("view-config", "1. Información General");
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -2111,7 +2266,6 @@ sectionsContainer?.addEventListener("click", (e) => {
             sec.text = "Escribí acá...";
             markCanvasDirty();
             applyLayoutToStorefront();
-            document.querySelector(`[data-section-id="${sec.id}"] .custom-block-text`)?.focus();
         }
         return;
     }
@@ -2178,7 +2332,7 @@ sectionsContainer?.addEventListener("change", (e) => {
     }
 });
 
-// Botón manual "Guardar lienzo" en la barra del editor en vivo
+// Botón manual "Guardar lienzo"
 document.getElementById("save-canvas-btn")?.addEventListener("click", async () => {
     const btn = document.getElementById("save-canvas-btn");
     if (btn) {
@@ -2236,19 +2390,19 @@ attachSwipeListener(
     () => setActiveBannerSlide(activeBannerIndex + 1)
 );
 
-document.getElementById("header-cart-btn")?.addEventListener("click", (e) => {
-    if (e.currentTarget.tagName === "A") return;
-    setupDeliveryScheduleConstraints();
-    document.getElementById("cart-backdrop")?.classList.remove("hidden");
-    document.getElementById("cart-drawer")?.classList.remove("hidden");
-});
-document.getElementById("close-cart-btn")?.addEventListener("click", () => {
-    document.getElementById("cart-backdrop")?.classList.add("hidden");
-    document.getElementById("cart-drawer")?.classList.add("hidden");
-});
-document.getElementById("cart-backdrop")?.addEventListener("click", () => {
-    document.getElementById("cart-backdrop")?.classList.add("hidden");
-    document.getElementById("cart-drawer")?.classList.add("hidden");
+document.addEventListener("click", (e) => {
+    if (e.target.closest("#header-cart-btn")) {
+        const btn = e.target.closest("#header-cart-btn");
+        if (btn.tagName === "A") return;
+        setupDeliveryScheduleConstraints();
+        document.getElementById("cart-backdrop")?.classList.remove("hidden");
+        document.getElementById("cart-drawer")?.classList.remove("hidden");
+        return;
+    }
+    if (e.target.closest("#close-cart-btn") || e.target.id === "cart-backdrop") {
+        document.getElementById("cart-backdrop")?.classList.add("hidden");
+        document.getElementById("cart-drawer")?.classList.add("hidden");
+    }
 });
 
 document.getElementById("category-bar")?.addEventListener("click", (e) => {
@@ -2280,9 +2434,16 @@ document.getElementById("product-list")?.addEventListener("click", (e) => {
 
 document.getElementById("close-cake-modal-btn")?.addEventListener("click", closeCakeBuilder);
 document.getElementById("cake-modal-backdrop")?.addEventListener("click", closeCakeBuilder);
+
 document.getElementById("cake-tier-dec")?.addEventListener("click", () => {
     if (cakeBuilderTiers > 1) {
         cakeBuilderTiers -= 1;
+        while (getTotalFillingUnits() > cakeBuilderTiers) {
+            const firstKey = Object.keys(cakeBuilderFillingCounts).find((k) => (cakeBuilderFillingCounts[k] || 0) > 0);
+            if (!firstKey) break;
+            cakeBuilderFillingCounts[firstKey] -= 1;
+        }
+        renderCakeFillingCounters();
         updateCakeBuilderTotal();
     }
 });
@@ -2290,16 +2451,36 @@ document.getElementById("cake-tier-inc")?.addEventListener("click", () => {
     const maxTiers = Number(state.cakeOptions?.maxTiers) || 4;
     if (cakeBuilderTiers < maxTiers) {
         cakeBuilderTiers += 1;
+        renderCakeFillingCounters();
         updateCakeBuilderTotal();
     }
 });
-document.getElementById("cake-fillings-list")?.addEventListener("change", (e) => {
-    const inp = e.target.closest("[data-cake-filling]");
-    if (!inp) return;
-    if (inp.checked) cakeBuilderFillings.add(inp.dataset.cakeFilling);
-    else cakeBuilderFillings.delete(inp.dataset.cakeFilling);
-    updateCakeBuilderTotal();
+
+document.getElementById("cake-fillings-list")?.addEventListener("click", (e) => {
+    const incBtn = e.target.closest("[data-cake-fill-inc]");
+    const decBtn = e.target.closest("[data-cake-fill-dec]");
+    const prod = state.products.find((p) => String(p.id) === String(activeCakeProductId));
+    const requiredUnits = prod?.cakeConfig?.allowTiers !== false ? cakeBuilderTiers : 1;
+
+    if (incBtn) {
+        const id = incBtn.dataset.cakeFillInc;
+        if (getTotalFillingUnits() < requiredUnits) {
+            cakeBuilderFillingCounts[id] = (Number(cakeBuilderFillingCounts[id]) || 0) + 1;
+            renderCakeFillingCounters();
+            updateCakeBuilderTotal();
+        }
+    }
+    if (decBtn) {
+        const id = decBtn.dataset.cakeFillDec;
+        const cur = Number(cakeBuilderFillingCounts[id]) || 0;
+        if (cur > 0) {
+            cakeBuilderFillingCounts[id] = cur - 1;
+            renderCakeFillingCounters();
+            updateCakeBuilderTotal();
+        }
+    }
 });
+
 document.getElementById("cake-toppers-list")?.addEventListener("change", (e) => {
     const inp = e.target.closest("[data-cake-topper]");
     if (!inp) return;
@@ -2307,18 +2488,56 @@ document.getElementById("cake-toppers-list")?.addEventListener("change", (e) => 
     else cakeBuilderToppers.delete(inp.dataset.cakeTopper);
     updateCakeBuilderTotal();
 });
+
+document.getElementById("cake-ref-photo")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    cakeReferencePhotoName = file.name;
+    cakeReferencePhotoDataUrl = await compressImageFile(file, 900, 0.78);
+    const img = document.getElementById("cake-ref-preview-img");
+    if (img) img.src = cakeReferencePhotoDataUrl;
+    document.getElementById("cake-ref-preview-wrap")?.classList.remove("hidden");
+});
+
+document.getElementById("cake-ref-clear-btn")?.addEventListener("click", () => {
+    cakeReferencePhotoDataUrl = "";
+    cakeReferencePhotoName = "";
+    const inp = document.getElementById("cake-ref-photo");
+    if (inp) inp.value = "";
+    document.getElementById("cake-ref-preview-wrap")?.classList.add("hidden");
+});
+
 document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", () => {
     const prod = state.products.find((p) => String(p.id) === String(activeCakeProductId));
     if (!prod) return;
     const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
-    const unitPrice = updateCakeBuilderTotal();
+    const cfg = prod.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true };
 
+    if (cfg.allowFillings !== false && (opts.fillings || []).length) {
+        const requiredUnits = cfg.allowTiers !== false ? cakeBuilderTiers : 1;
+        const currentUnits = getTotalFillingUnits();
+        if (currentUnits !== requiredUnits) {
+            alert(`Tenés que elegir exactamente ${requiredUnits} ${requiredUnits === 1 ? "relleno" : "rellenos"} (1 por piso).`);
+            return;
+        }
+    }
+
+    if (!cakeReferencePhotoDataUrl) {
+        alert("La foto de referencia es obligatoria para armar tu torta.");
+        return;
+    }
+
+    const unitPrice = updateCakeBuilderTotal();
     const parts = [];
-    if (prod.cakeConfig?.allowTiers !== false) {
+    if (cfg.allowTiers !== false) {
         parts.push(`${cakeBuilderTiers} ${cakeBuilderTiers === 1 ? "piso" : "pisos"}`);
     }
-    const selFillings = (opts.fillings || []).filter((f) => cakeBuilderFillings.has(f.id)).map((f) => f.name);
+    const selFillings = (opts.fillings || [])
+        .map((f) => ({ name: f.name, count: Number(cakeBuilderFillingCounts[f.id]) || 0 }))
+        .filter((x) => x.count > 0)
+        .map((x) => `${x.count}x ${x.name}`);
     if (selFillings.length) parts.push(`Rellenos: ${selFillings.join(", ")}`);
+
     const selToppers = (opts.toppers || []).filter((t) => cakeBuilderToppers.has(t.id)).map((t) => t.name);
     if (selToppers.length) parts.push(`Toppers: ${selToppers.join(", ")}`);
 
@@ -2331,18 +2550,23 @@ document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", () =>
         custom: {
             name: `${prod.name} (Personalizada)`,
             summary,
-            unitPrice
+            unitPrice,
+            referencePhotoName: cakeReferencePhotoName
         }
     });
+    recordProductSelectionStat(prod.name, 1);
     saveCartToStorage();
     renderCart();
+    renderStatsView();
     closeCakeBuilder();
     setupDeliveryScheduleConstraints({ notifyIfAdjusted: true });
     document.getElementById("cart-backdrop")?.classList.remove("hidden");
     document.getElementById("cart-drawer")?.classList.remove("hidden");
 });
 
-document.getElementById("cart-items")?.addEventListener("click", (e) => {
+document.addEventListener("click", (e) => {
+    const cartList = e.target.closest("#cart-items");
+    if (!cartList) return;
     const inc = e.target.closest("[data-inc-key]");
     const dec = e.target.closest("[data-dec-key]");
     const rem = e.target.closest("[data-remove-key]");
@@ -2360,13 +2584,16 @@ document.getElementById("cart-items")?.addEventListener("click", (e) => {
     renderCart();
 });
 
-document.getElementById("clear-cart-btn")?.addEventListener("click", () => {
-    state.cart = [];
-    saveCartToStorage();
-    renderCart();
+document.addEventListener("click", (e) => {
+    if (e.target.closest("#clear-cart-btn")) {
+        state.cart = [];
+        saveCartToStorage();
+        renderCart();
+    }
 });
 
-document.getElementById("send-whatsapp-btn")?.addEventListener("click", () => {
+document.addEventListener("click", (e) => {
+    if (!e.target.closest("#send-whatsapp-btn")) return;
     const entries = state.cart.filter((i) => i && i.qty > 0);
     if (!entries.length) { alert("Agregá al menos un producto."); return; }
     const dateInput = document.getElementById("delivery-date");
@@ -2405,12 +2632,16 @@ document.getElementById("send-whatsapp-btn")?.addEventListener("click", () => {
         total += unit * item.qty;
         lines.push(`- ${item.qty}x ${name} (${formatPrice(unit * item.qty)})`);
         if (item.custom?.summary) lines.push(`  (${item.custom.summary})`);
+        if (item.custom?.referencePhotoName) lines.push(`  [Adjuntar foto de referencia: ${item.custom.referencePhotoName}]`);
     });
     lines.push("", `*Total: ${formatPrice(total)}*`, `Fecha: ${date}`, `Hora: ${time}`);
     const name = document.getElementById("customer-name").value.trim();
     const note = document.getElementById("customer-note").value.trim();
     if (name) lines.push(`Nombre: ${name}`);
     if (note) lines.push(`Aclaraciones: ${note}`);
+
+    recordOrderSentStat();
+    renderStatsView();
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
 });
 
@@ -2419,12 +2650,34 @@ document.getElementById("floating-whatsapp-btn")?.addEventListener("click", () =
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Hola *${state.config.brandName}*! Quisiera hacer una consulta.`)}`, "_blank", "noopener,noreferrer");
 });
 
+// Barra lateral superior izquierda del Admin
+document.getElementById("admin-sidebar-toggle-btn")?.addEventListener("click", () => setAdminSidebarOpen(true));
+document.getElementById("close-admin-sidebar-btn")?.addEventListener("click", () => setAdminSidebarOpen(false));
+document.getElementById("admin-sidebar-backdrop")?.addEventListener("click", () => setAdminSidebarOpen(false));
+document.getElementById("admin-section-nav")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-admin-view]");
+    if (!btn) return;
+    switchAdminView(btn.dataset.adminView, btn.textContent.trim());
+});
+document.getElementById("reset-stats-btn")?.addEventListener("click", () => {
+    if (!confirm("¿Reiniciar estadísticas?")) return;
+    statsData = { visits: 0, ordersSent: 0, productSelections: {} };
+    saveStatsToStorage();
+    renderStatsView();
+});
+
 document.getElementById("exit-admin-btn")?.addEventListener("click", () => {
+    setAdminSidebarOpen(false);
     document.getElementById("admin-panel")?.classList.add("hidden");
     document.getElementById("storefront-view")?.classList.remove("hidden");
+    const mainEl = document.querySelector("main.about-page-main");
+    if (mainEl) mainEl.classList.remove("hidden");
+    positionAdminMenuButtonTopLeft();
 });
-document.getElementById("admin-to-live-editor-btn")?.addEventListener("click", () => setLiveEditorMode(true));
-document.getElementById("story-open-admin-btn")?.addEventListener("click", () => requireAdminAuth(showAdminView));
+document.getElementById("admin-to-live-editor-btn")?.addEventListener("click", () => {
+    setAdminSidebarOpen(false);
+    setLiveEditorMode(true);
+});
 document.getElementById("live-open-admin-btn")?.addEventListener("click", () => requireAdminAuth(showAdminView));
 document.getElementById("live-exit-editor-btn")?.addEventListener("click", () => {
     if (hasUnsavedCanvasChanges) {
@@ -2440,13 +2693,6 @@ document.getElementById("live-add-text-btn")?.addEventListener("click", addCusto
 document.getElementById("live-upload-img-input")?.addEventListener("change", (e) => {
     if (e.target.files?.length) addCustomImageBlocks(e.target.files);
     e.target.value = "";
-});
-
-document.getElementById("admin-section-nav")?.addEventListener("change", (e) => {
-    const target = document.getElementById(e.target.value);
-    if (!target) return;
-    if (target.tagName === "DETAILS") target.open = true;
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 document.getElementById("prod-customizable")?.addEventListener("change", (e) => {
@@ -2687,54 +2933,10 @@ document.getElementById("admin-products")?.addEventListener("click", async (e) =
     }
 });
 
-document.getElementById("canvas-page-select")?.addEventListener("change", (e) => {
-    activeCanvasPage = e.target.value;
-    selectedStoryItemId = null;
-    renderStoryInspector();
-});
-document.getElementById("admin-add-story-text")?.addEventListener("click", () => addCanvasText(document.getElementById("canvas-page-select").value));
-document.getElementById("admin-story-img-file")?.addEventListener("change", (e) => { if (e.target.files?.length) addCanvasImages(e.target.files, document.getElementById("canvas-page-select").value); });
-document.getElementById("story-item-select")?.addEventListener("change", (e) => { selectedStoryItemId = e.target.value; renderStoryInspector(); renderPageCanvases(); });
-document.getElementById("story-apply-item-btn")?.addEventListener("click", async () => {
-    const pageKey = document.getElementById("canvas-page-select").value;
-    const item = getCanvasItems(pageKey).find((i) => i.id === selectedStoryItemId);
-    if (!item) return;
-    item.x = Number(document.getElementById("story-pos-x").value) || 0;
-    item.y = Number(document.getElementById("story-pos-y").value) || 0;
-    item.w = Math.max(80, Number(document.getElementById("story-width").value) || 240);
-    item.h = Math.max(60, Number(document.getElementById("story-height").value) || 160);
-    if (item.type === "text") item.text = document.getElementById("story-item-text").value;
-    await syncAllToSupabase();
-    renderPageCanvases();
-});
-document.getElementById("story-bring-front-btn")?.addEventListener("click", async () => {
-    const pageKey = document.getElementById("canvas-page-select").value;
-    const items = getCanvasItems(pageKey);
-    const item = items.find((i) => i.id === selectedStoryItemId);
-    if (!item) return;
-    item.z = Math.max(10, ...items.map((n) => Number(n.z) || 10)) + 1;
-    await syncAllToSupabase();
-    renderPageCanvases();
-});
-document.getElementById("story-delete-item-btn")?.addEventListener("click", async () => {
-    const pageKey = document.getElementById("canvas-page-select").value;
-    state.pageCanvases[pageKey] = getCanvasItems(pageKey).filter((i) => i.id !== selectedStoryItemId);
-    selectedStoryItemId = state.pageCanvases[pageKey][0]?.id || null;
-    await syncAllToSupabase();
-    renderPageCanvases();
-    renderStoryInspector();
-});
-
-document.getElementById("story-add-text-btn")?.addEventListener("click", () => addCanvasText("nosotros"));
-document.getElementById("story-upload-img-input")?.addEventListener("change", (e) => { if (e.target.files?.length) addCanvasImages(e.target.files, "nosotros"); });
-document.getElementById("story-save-canvas-btn")?.addEventListener("click", async () => {
-    const ok = await syncAllToSupabase();
-    if (ok) alert("Lienzo guardado en Supabase.");
-});
-
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
         closeCakeBuilder();
+        setAdminSidebarOpen(false);
         document.getElementById("cart-drawer")?.classList.add("hidden");
         document.getElementById("cart-backdrop")?.classList.add("hidden");
         document.getElementById("drawer-nav")?.classList.add("hidden");
@@ -2757,6 +2959,8 @@ document.getElementById("brand-logo")?.addEventListener("click", () => {
 
 async function initApp() {
     showLoading(activeCanvasPage === "nosotros" ? "Cargando Nosotros..." : "Cargando Dulce Club...");
+    recordVisitStat();
+    ensureNosotrosCartButton();
     ensureLiveBlankButton();
     initTreatRain();
     await loadStateFromSupabase();
@@ -2770,8 +2974,9 @@ async function initApp() {
     renderAdminBanners();
     renderAdminProducts();
     renderAdminCakeOptions();
+    renderStatsView();
     applyLayoutToStorefront();
-    renderStoryInspector();
+    positionAdminMenuButtonTopLeft();
     hideLoading(200);
 }
 
