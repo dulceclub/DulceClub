@@ -103,15 +103,13 @@ let selectedStoryItemId = null;
 let hasUnsavedCanvasChanges = false;
 const carouselIndices = {};
 
-// Estado temporal del modal de "Hacé tu propia torta"
 let activeCakeProductId = null;
 let cakeBuilderTiers = 1;
-let cakeBuilderFillingCounts = {}; // { [fillingId]: count }
+let cakeBuilderFillingCounts = {};
 let cakeBuilderToppers = new Set();
 let cakeReferencePhotoDataUrl = "";
 let cakeReferencePhotoName = "";
 
-// Estadísticas locales
 let statsData = loadStatsFromStorage();
 
 function loadStatsFromStorage() {
@@ -133,9 +131,7 @@ function loadStatsFromStorage() {
 function saveStatsToStorage() {
     try {
         localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(statsData));
-    } catch {
-        // Ignorar
-    }
+    } catch {}
 }
 
 function recordVisitStat() {
@@ -171,9 +167,6 @@ function renderStatsView() {
     }
 }
 
-/* --------------------------------------------------------------------------
-   Validación de fecha mínima (hoy / +5 días tortas) y horario (08:30-18:30)
-   -------------------------------------------------------------------------- */
 function getLocalIsoDateWithOffset(offsetDays = 0) {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -282,19 +275,12 @@ function setupDeliveryScheduleConstraints({ notifyIfAdjusted = false } = {}) {
     }
 }
 
-/* --------------------------------------------------------------------------
-   Control de cambios pendientes del lienzo (guardado manual)
-   -------------------------------------------------------------------------- */
 function markCanvasDirty() {
     hasUnsavedCanvasChanges = true;
     const saveBtn = document.getElementById("save-canvas-btn");
     if (saveBtn) {
         saveBtn.classList.remove("hidden");
         saveBtn.textContent = "Guardar lienzo *";
-    }
-    const storySaveBtn = document.getElementById("story-save-canvas-btn");
-    if (storySaveBtn) {
-        storySaveBtn.textContent = "Guardar lienzo *";
     }
 }
 
@@ -305,15 +291,8 @@ function clearCanvasDirty() {
         saveBtn.textContent = "Guardar lienzo";
         saveBtn.classList.add("hidden");
     }
-    const storySaveBtn = document.getElementById("story-save-canvas-btn");
-    if (storySaveBtn) {
-        storySaveBtn.textContent = "Guardar lienzo";
-    }
 }
 
-/* --------------------------------------------------------------------------
-   Pantalla de carga
-   -------------------------------------------------------------------------- */
 function showLoading(message = "Cargando Dulce Club...") {
     const el = document.getElementById("loading-overlay");
     const txt = document.getElementById("loading-text");
@@ -329,9 +308,6 @@ function hideLoading(delayMs = 140) {
     }, delayMs);
 }
 
-/* --------------------------------------------------------------------------
-   Utilidades de almacenamiento local
-   -------------------------------------------------------------------------- */
 function loadCartFromStorage() {
     try {
         const raw = localStorage.getItem(CART_STORAGE_KEY);
@@ -351,9 +327,7 @@ function loadCartFromStorage() {
 function saveCartToStorage() {
     try {
         localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.cart));
-    } catch {
-        // Ignorar
-    }
+    } catch {}
 }
 
 function loadExtrasFallback() {
@@ -379,9 +353,7 @@ function saveExtrasFallback() {
             cakeOptions: state.cakeOptions,
             byProduct
         }));
-    } catch {
-        // Ignorar
-    }
+    } catch {}
 }
 
 function getProductCategories(prod) {
@@ -439,7 +411,7 @@ function normalizeLayout(rawLayout) {
 }
 
 function updateCanvasEditingClass() {
-    const canEditCanvas = isAdminAuthenticated && (isLiveEditorActive || activeCanvasPage === "nosotros");
+    const canEditCanvas = isAdminAuthenticated && isLiveEditorActive;
     document.body.classList.toggle("is-canvas-editing", canEditCanvas);
 }
 
@@ -628,10 +600,7 @@ async function syncAllToSupabase() {
         const { data: existingCats } = await sb.from("categories").select("id,name");
         const currentCatNames = new Set(state.categories);
 
-        const catUpserts = state.categories.map((name, idx) => ({
-            name,
-            sort_order: idx
-        }));
+        const catUpserts = state.categories.map((name, idx) => ({ name, sort_order: idx }));
         if (catUpserts.length) {
             const { error } = await sb.from("categories").upsert(catUpserts, { onConflict: "name" });
             if (error) throw error;
@@ -697,12 +666,7 @@ async function syncAllToSupabase() {
         const keepBannerIds = new Set();
         for (let i = 0; i < state.banners.length; i++) {
             const b = state.banners[i];
-            const payload = {
-                title: b.title || "",
-                text: b.text || "",
-                image: b.image || "",
-                sort_order: i
-            };
+            const payload = { title: b.title || "", text: b.text || "", image: b.image || "", sort_order: i };
             if (typeof b.id === "number" && b.id < 1000000000000) {
                 const { error } = await sb.from("banners").upsert({ id: b.id, ...payload });
                 if (error) throw error;
@@ -1195,9 +1159,6 @@ function renderCatalog() {
     });
 }
 
-/* --------------------------------------------------------------------------
-   Personalizador de tortas: pisos + contador de rellenos por piso + foto
-   -------------------------------------------------------------------------- */
 function getTotalFillingUnits() {
     return Object.values(cakeBuilderFillingCounts).reduce((sum, n) => sum + (Number(n) || 0), 0);
 }
@@ -1530,19 +1491,19 @@ function getCanvasItems(pageKey = activeCanvasPage) {
 
 function updateCanvasHeight(canvas, items, canEdit) {
     if (!items.length) {
-        canvas.style.minHeight = canEdit ? "420px" : "120px";
+        canvas.style.minHeight = canEdit ? "360px" : "0px";
         return;
     }
     const maxBottom = Math.max(...items.map((it) => (Number(it.y) || 0) + (Number(it.h) || 0)));
-    const extraSpace = canEdit ? 240 : 60;
-    canvas.style.minHeight = `${Math.max(canEdit ? 460 : 220, maxBottom + extraSpace)}px`;
+    const extraSpace = canEdit ? 220 : 40;
+    canvas.style.minHeight = `${Math.max(canEdit ? 420 : 120, maxBottom + extraSpace)}px`;
 }
 
 function renderPageCanvases() {
     document.querySelectorAll(".free-canvas[data-canvas-page]").forEach((canvas) => {
         const pageKey = canvas.dataset.canvasPage;
         const items = getCanvasItems(pageKey);
-        const canEdit = isAdminAuthenticated && (isLiveEditorActive || pageKey === "nosotros");
+        const canEdit = isAdminAuthenticated && isLiveEditorActive;
         canvas.classList.toggle("is-canvas-editable", canEdit);
 
         canvas.innerHTML = "";
@@ -1688,7 +1649,7 @@ async function addCanvasImages(files, pageKey = activeCanvasPage) {
     const imgs = await Promise.all(Array.from(files).map((f) => compressImageFile(f)));
     imgs.forEach((src, i) => {
         const z = Math.max(10, ...items.map((n) => Number(n.z) || 10)) + 1;
-        const item = { id: `img-${Date.now()}-${i}`, type: "image", src, x: 60 + i * 24, y: 200 + i * 24, w: 320, h: 230, z };
+        const item = { id: `img-${Date.now()}-${i}`, type: "image", src, x: 60 + i * 24, y: 120 + i * 24, w: 320, h: 230, z };
         items.push(item);
         selectedStoryItemId = item.id;
     });
@@ -1975,141 +1936,136 @@ function createFloatingBlockElement(block, editingSections) {
 
 function applyLayoutToStorefront() {
     updateCanvasEditingClass();
-    const container = document.getElementById("storefront-sections");
-    if (!container) {
-        renderPageCanvases();
-        return;
-    }
-
-    const colsMap = {
-        auto: "repeat(auto-fill, minmax(245px, 1fr))",
-        "2": "repeat(2, minmax(0, 1fr))",
-        "3": "repeat(3, minmax(0, 1fr))",
-        "4": "repeat(4, minmax(0, 1fr))"
-    };
-    document.documentElement.style.setProperty("--catalog-cols", colsMap[state.layout.catalogCols] || colsMap.auto);
-
-    document.querySelectorAll(".section-editor-toolbar").forEach((el) => el.remove());
-
     const editingSections = isAdminAuthenticated && isLiveEditorActive;
+    const container = document.getElementById("storefront-sections");
 
-    container.querySelectorAll(":scope > .spacer-section-item").forEach((el) => el.remove());
+    if (container) {
+        const colsMap = {
+            auto: "repeat(auto-fill, minmax(245px, 1fr))",
+            "2": "repeat(2, minmax(0, 1fr))",
+            "3": "repeat(3, minmax(0, 1fr))",
+            "4": "repeat(4, minmax(0, 1fr))"
+        };
+        document.documentElement.style.setProperty("--catalog-cols", colsMap[state.layout.catalogCols] || colsMap.auto);
 
-    state.layout.sections.forEach((sec, idx) => {
-        let el;
+        document.querySelectorAll(".section-editor-toolbar").forEach((el) => el.remove());
+        container.querySelectorAll(":scope > .spacer-section-item").forEach((el) => el.remove());
 
-        if (sec.isSpacer) {
-            el = document.createElement("section");
-            el.className = "spacer-section-item";
-            el.dataset.sectionId = sec.id;
+        state.layout.sections.forEach((sec, idx) => {
+            let el;
+            if (sec.isSpacer) {
+                el = document.createElement("section");
+                el.className = "spacer-section-item";
+                el.dataset.sectionId = sec.id;
 
-            const card = document.createElement("div");
-            card.className = "spacer-card";
-            card.style.width = sec.width ? `${sec.width}px` : "100%";
-            card.style.height = `${sec.height || 120}px`;
+                const card = document.createElement("div");
+                card.className = "spacer-card";
+                card.style.width = sec.width ? `${sec.width}px` : "100%";
+                card.style.height = `${sec.height || 120}px`;
 
-            if (sec.contentType === "image" && sec.src) {
-                card.innerHTML = `<img src="${escapeAttr(sec.src)}" alt="Imagen" class="custom-block-img" />`;
-            } else if (sec.contentType === "text") {
-                const txt = document.createElement("div");
-                txt.className = "custom-block-text";
-                txt.contentEditable = editingSections ? "true" : "false";
-                txt.textContent = sec.text || "";
-                if (editingSections) {
-                    txt.addEventListener("input", () => {
-                        sec.text = txt.textContent;
-                        markCanvasDirty();
-                    });
+                if (sec.contentType === "image" && sec.src) {
+                    card.innerHTML = `<img src="${escapeAttr(sec.src)}" alt="Imagen" class="custom-block-img" />`;
+                } else if (sec.contentType === "text") {
+                    const txt = document.createElement("div");
+                    txt.className = "custom-block-text";
+                    txt.contentEditable = editingSections ? "true" : "false";
+                    txt.textContent = sec.text || "";
+                    if (editingSections) {
+                        txt.addEventListener("input", () => {
+                            sec.text = txt.textContent;
+                            markCanvasDirty();
+                        });
+                    }
+                    card.appendChild(txt);
+                } else if (editingSections) {
+                    card.innerHTML = `
+                        <div class="blank-slot-actions">
+                            <button type="button" class="section-tool-btn" data-spacer-text="${sec.id}">Escribir texto</button>
+                            <label class="section-tool-btn" style="cursor:pointer;">
+                                Subir imagen
+                                <input type="file" accept="image/*" hidden data-spacer-img="${sec.id}" />
+                            </label>
+                        </div>
+                    `;
                 }
-                card.appendChild(txt);
-            } else if (editingSections) {
-                card.innerHTML = `
-                    <div class="blank-slot-actions">
-                        <button type="button" class="section-tool-btn" data-spacer-text="${sec.id}">Escribir texto</button>
-                        <label class="section-tool-btn" style="cursor:pointer;">
-                            Subir imagen
-                            <input type="file" accept="image/*" hidden data-spacer-img="${sec.id}" />
-                        </label>
-                    </div>
-                `;
+
+                if (editingSections) {
+                    const rh = document.createElement("span");
+                    rh.className = "block-resize-handle";
+                    rh.title = "Arrastrar para cambiar ancho y alto";
+                    rh.addEventListener("pointerdown", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const rect = card.getBoundingClientRect();
+                        const sx = e.clientX;
+                        const sy = e.clientY;
+                        const ow = rect.width;
+                        const oh = rect.height;
+
+                        const onMove = (ev) => {
+                            sec.width = Math.max(120, Math.round(ow + (ev.clientX - sx)));
+                            sec.height = Math.max(40, Math.round(oh + (ev.clientY - sy)));
+                            card.style.width = `${sec.width}px`;
+                            card.style.height = `${sec.height}px`;
+                            updateStorefrontMinHeight();
+                        };
+
+                        const onUp = () => {
+                            window.removeEventListener("pointermove", onMove);
+                            window.removeEventListener("pointerup", onUp);
+                            markCanvasDirty();
+                        };
+
+                        window.addEventListener("pointermove", onMove);
+                        window.addEventListener("pointerup", onUp);
+                    });
+                    card.appendChild(rh);
+                }
+
+                el.appendChild(card);
+            } else {
+                el = container.querySelector(`:scope > [data-section-id="${sec.id}"]`);
+                if (!el) return;
             }
+
+            el.classList.remove("spacing-sm", "spacing-md", "spacing-lg", "is-hidden-section");
+            el.classList.add(`spacing-${sec.spacing || "md"}`);
+            if (!sec.visible) {
+                el.classList.add("is-hidden-section");
+                el.classList.toggle("hidden", !editingSections);
+            } else {
+                el.classList.remove("hidden");
+            }
+            el.setAttribute("draggable", editingSections ? "true" : "false");
+            container.appendChild(el);
 
             if (editingSections) {
-                const rh = document.createElement("span");
-                rh.className = "block-resize-handle";
-                rh.title = "Arrastrar para cambiar ancho y alto";
-                rh.addEventListener("pointerdown", (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const rect = card.getBoundingClientRect();
-                    const sx = e.clientX;
-                    const sy = e.clientY;
-                    const ow = rect.width;
-                    const oh = rect.height;
-
-                    const onMove = (ev) => {
-                        sec.width = Math.max(120, Math.round(ow + (ev.clientX - sx)));
-                        sec.height = Math.max(40, Math.round(oh + (ev.clientY - sy)));
-                        card.style.width = `${sec.width}px`;
-                        card.style.height = `${sec.height}px`;
-                        updateStorefrontMinHeight();
-                    };
-
-                    const onUp = () => {
-                        window.removeEventListener("pointermove", onMove);
-                        window.removeEventListener("pointerup", onUp);
-                        markCanvasDirty();
-                    };
-
-                    window.addEventListener("pointermove", onMove);
-                    window.addEventListener("pointerup", onUp);
-                });
-                card.appendChild(rh);
+                const bar = document.createElement("div");
+                bar.className = "section-editor-toolbar";
+                bar.innerHTML = `
+                    <span class="section-drag-handle">⋮⋮</span>
+                    <span class="section-editor-label">${escapeHtml(sec.label)}</span>
+                    <button class="section-tool-btn" type="button" data-sec-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+                    <button class="section-tool-btn" type="button" data-sec-down="${idx}" ${idx === state.layout.sections.length - 1 ? "disabled" : ""}>↓</button>
+                    <select class="section-tool-select" data-sec-spacing="${sec.id}" title="Espaciado">
+                        <option value="sm" ${sec.spacing === "sm" ? "selected" : ""}>Chico</option>
+                        <option value="md" ${sec.spacing === "md" ? "selected" : ""}>Medio</option>
+                        <option value="lg" ${sec.spacing === "lg" ? "selected" : ""}>Amplio</option>
+                    </select>
+                    <button class="section-tool-btn" type="button" data-sec-toggle="${sec.id}">${sec.visible ? "Ocultar" : "Mostrar"}</button>
+                    ${sec.isSpacer ? `<button class="section-tool-btn danger" type="button" data-spacer-del="${sec.id}" title="Eliminar espacio">×</button>` : ""}
+                `;
+                el.prepend(bar);
             }
+        });
 
-            el.appendChild(card);
-        } else {
-            el = container.querySelector(`:scope > [data-section-id="${sec.id}"]`);
-            if (!el) return;
-        }
+        container.querySelectorAll(".custom-block-section").forEach((el) => el.remove());
+        state.customBlocks.forEach((block) => {
+            container.appendChild(createFloatingBlockElement(block, editingSections));
+        });
 
-        el.classList.remove("spacing-sm", "spacing-md", "spacing-lg", "is-hidden-section");
-        el.classList.add(`spacing-${sec.spacing || "md"}`);
-        if (!sec.visible) {
-            el.classList.add("is-hidden-section");
-            el.classList.toggle("hidden", !editingSections);
-        } else {
-            el.classList.remove("hidden");
-        }
-        el.setAttribute("draggable", editingSections ? "true" : "false");
-        container.appendChild(el);
-
-        if (editingSections) {
-            const bar = document.createElement("div");
-            bar.className = "section-editor-toolbar";
-            bar.innerHTML = `
-                <span class="section-drag-handle">⋮⋮</span>
-                <span class="section-editor-label">${escapeHtml(sec.label)}</span>
-                <button class="section-tool-btn" type="button" data-sec-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-                <button class="section-tool-btn" type="button" data-sec-down="${idx}" ${idx === state.layout.sections.length - 1 ? "disabled" : ""}>↓</button>
-                <select class="section-tool-select" data-sec-spacing="${sec.id}" title="Espaciado">
-                    <option value="sm" ${sec.spacing === "sm" ? "selected" : ""}>Chico</option>
-                    <option value="md" ${sec.spacing === "md" ? "selected" : ""}>Medio</option>
-                    <option value="lg" ${sec.spacing === "lg" ? "selected" : ""}>Amplio</option>
-                </select>
-                <button class="section-tool-btn" type="button" data-sec-toggle="${sec.id}">${sec.visible ? "Ocultar" : "Mostrar"}</button>
-                ${sec.isSpacer ? `<button class="section-tool-btn danger" type="button" data-spacer-del="${sec.id}" title="Eliminar espacio">×</button>` : ""}
-            `;
-            el.prepend(bar);
-        }
-    });
-
-    container.querySelectorAll(".custom-block-section").forEach((el) => el.remove());
-    state.customBlocks.forEach((block) => {
-        container.appendChild(createFloatingBlockElement(block, editingSections));
-    });
-
-    updateStorefrontMinHeight();
+        updateStorefrontMinHeight();
+    }
 
     document.body.classList.toggle("is-editing-layout", editingSections);
     document.getElementById("live-editor-bar")?.classList.toggle("hidden", !editingSections);
@@ -2177,19 +2133,10 @@ function switchAdminView(viewId, labelText) {
 function positionAdminMenuButtonTopLeft() {
     const btn = document.getElementById("admin-sidebar-toggle-btn");
     if (!btn) return;
-    const adminPanel = document.getElementById("admin-panel");
-    const isAdminVisible = adminPanel && !adminPanel.classList.contains("hidden");
-    if (isAdminVisible) {
-        btn.style.position = "fixed";
-        btn.style.top = "18px";
-        btn.style.left = "18px";
-        btn.style.zIndex = "110";
-    } else {
-        btn.style.position = "";
-        btn.style.top = "";
-        btn.style.left = "";
-        btn.style.zIndex = "";
-    }
+    btn.style.position = "";
+    btn.style.top = "";
+    btn.style.left = "";
+    btn.style.zIndex = "";
 }
 
 function setLiveEditorMode(active) {
@@ -2201,8 +2148,8 @@ function setLiveEditorMode(active) {
     if (isLiveEditorActive) {
         document.getElementById("admin-panel")?.classList.add("hidden");
         document.getElementById("storefront-view")?.classList.remove("hidden");
-        const mainEl = document.querySelector("main.about-page-main");
-        if (mainEl) mainEl.classList.remove("hidden");
+        document.querySelectorAll("main").forEach((m) => m.classList.remove("hidden"));
+        document.querySelectorAll(".page-free-canvas-section").forEach((s) => s.classList.remove("hidden"));
     }
     positionAdminMenuButtonTopLeft();
     applyLayoutToStorefront();
@@ -2213,12 +2160,16 @@ function showAdminView() {
         requireAdminAuth(showAdminView);
         return;
     }
+    const adminPanel = document.getElementById("admin-panel");
+    if (!adminPanel) {
+        alert("No se encontró el panel admin en esta página.");
+        return;
+    }
     isLiveEditorActive = false;
     applyLayoutToStorefront();
     document.getElementById("storefront-view")?.classList.add("hidden");
-    const mainEl = document.querySelector("main.about-page-main");
-    if (mainEl) mainEl.classList.add("hidden");
-    document.getElementById("admin-panel")?.classList.remove("hidden");
+    document.querySelectorAll("main").forEach((m) => m.classList.add("hidden"));
+    adminPanel.classList.remove("hidden");
     positionAdminMenuButtonTopLeft();
     renderAdminCakeOptions();
     renderStatsView();
@@ -2654,7 +2605,6 @@ document.getElementById("floating-whatsapp-btn")?.addEventListener("click", () =
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Hola *${state.config.brandName}*! Quisiera hacer una consulta.`)}`, "_blank", "noopener,noreferrer");
 });
 
-// Barra lateral superior izquierda del Admin
 document.getElementById("admin-sidebar-toggle-btn")?.addEventListener("click", () => setAdminSidebarOpen(true));
 document.getElementById("close-admin-sidebar-btn")?.addEventListener("click", () => setAdminSidebarOpen(false));
 document.getElementById("admin-sidebar-backdrop")?.addEventListener("click", () => setAdminSidebarOpen(false));
@@ -2674,9 +2624,9 @@ document.getElementById("exit-admin-btn")?.addEventListener("click", () => {
     setAdminSidebarOpen(false);
     document.getElementById("admin-panel")?.classList.add("hidden");
     document.getElementById("storefront-view")?.classList.remove("hidden");
-    const mainEl = document.querySelector("main.about-page-main");
-    if (mainEl) mainEl.classList.remove("hidden");
+    document.querySelectorAll("main").forEach((m) => m.classList.remove("hidden"));
     positionAdminMenuButtonTopLeft();
+    applyLayoutToStorefront();
 });
 document.getElementById("admin-to-live-editor-btn")?.addEventListener("click", () => {
     setAdminSidebarOpen(false);
