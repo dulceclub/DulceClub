@@ -85,6 +85,8 @@ const defaultState = {
     cart: loadCartFromStorage()
 };
 
+const PAGE_MODE = document.body.dataset.page || (document.getElementById("admin-panel") && !document.getElementById("storefront-view") ? "admin" : "index");
+
 let state = structuredClone(defaultState);
 let categoryIdByName = new Map();
 let activeCategory = "Todos";
@@ -98,7 +100,7 @@ let editingImagesBuffer = [];
 let isAdminAuthenticated = false;
 let isLiveEditorActive = false;
 let draggedSectionId = null;
-let activeCanvasPage = document.body.dataset.page === "nosotros" ? "nosotros" : "index";
+let activeCanvasPage = PAGE_MODE === "nosotros" ? "nosotros" : "index";
 let selectedStoryItemId = null;
 let hasUnsavedCanvasChanges = false;
 const carouselIndices = {};
@@ -940,9 +942,11 @@ function ensureNosotrosCartButton() {
 }
 
 function renderHeaderAndAdminInputs() {
-    document.title = activeCanvasPage === "nosotros"
-        ? `Nosotros · ${state.config.brandName}`
-        : state.config.brandName;
+    document.title = PAGE_MODE === "admin"
+        ? `Panel Admin · ${state.config.brandName}`
+        : activeCanvasPage === "nosotros"
+            ? `Nosotros · ${state.config.brandName}`
+            : state.config.brandName;
 
     const ribbonEl = document.getElementById("editorial-ribbon");
     if (ribbonEl) {
@@ -2112,6 +2116,15 @@ async function requireAdminAuth(onSuccess) {
     onSuccess();
 }
 
+function goToAdminPage() {
+    if (PAGE_MODE === "admin") {
+        showAdminView();
+        return;
+    }
+    showLoading("Abriendo Panel Admin...");
+    window.location.href = "admin.html";
+}
+
 function setAdminSidebarOpen(open) {
     document.getElementById("admin-sidebar")?.classList.toggle("hidden", !open);
     document.getElementById("admin-sidebar-backdrop")?.classList.toggle("hidden", !open);
@@ -2162,7 +2175,7 @@ function showAdminView() {
     }
     const adminPanel = document.getElementById("admin-panel");
     if (!adminPanel) {
-        alert("No se encontró el panel admin en esta página.");
+        goToAdminPage();
         return;
     }
     isLiveEditorActive = false;
@@ -2310,6 +2323,8 @@ document.addEventListener("click", (e) => {
         showLoading("Cargando Nosotros...");
     } else if (href.includes("index.html")) {
         showLoading("Cargando Inicio...");
+    } else if (href.includes("admin.html")) {
+        showLoading("Cargando Panel Admin...");
     }
 });
 
@@ -2325,7 +2340,7 @@ document.getElementById("nav-backdrop")?.addEventListener("click", closeDrawerNa
 document.getElementById("drawer-nav")?.addEventListener("click", (e) => {
     if (e.target.closest("#drawer-admin-btn")) {
         closeDrawerNav();
-        requireAdminAuth(showAdminView);
+        requireAdminAuth(goToAdminPage);
         return;
     }
     if (!e.target.closest("[data-nav-target]")) return;
@@ -2620,19 +2635,23 @@ document.getElementById("reset-stats-btn")?.addEventListener("click", () => {
     renderStatsView();
 });
 
-document.getElementById("exit-admin-btn")?.addEventListener("click", () => {
+document.getElementById("exit-admin-btn")?.addEventListener("click", (e) => {
     setAdminSidebarOpen(false);
+    if (PAGE_MODE === "admin") return;
+    e.preventDefault();
     document.getElementById("admin-panel")?.classList.add("hidden");
     document.getElementById("storefront-view")?.classList.remove("hidden");
     document.querySelectorAll("main").forEach((m) => m.classList.remove("hidden"));
     positionAdminMenuButtonTopLeft();
     applyLayoutToStorefront();
 });
-document.getElementById("admin-to-live-editor-btn")?.addEventListener("click", () => {
+document.getElementById("admin-to-live-editor-btn")?.addEventListener("click", (e) => {
     setAdminSidebarOpen(false);
+    if (PAGE_MODE === "admin") return;
+    e.preventDefault();
     setLiveEditorMode(true);
 });
-document.getElementById("live-open-admin-btn")?.addEventListener("click", () => requireAdminAuth(showAdminView));
+document.getElementById("live-open-admin-btn")?.addEventListener("click", () => requireAdminAuth(goToAdminPage));
 document.getElementById("live-exit-editor-btn")?.addEventListener("click", () => {
     if (hasUnsavedCanvasChanges) {
         const go = confirm("Tenés cambios sin guardar en el lienzo. ¿Salir igual?");
@@ -2897,7 +2916,7 @@ document.addEventListener("keydown", (e) => {
     }
     if (e.altKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
-        requireAdminAuth(showAdminView);
+        requireAdminAuth(goToAdminPage);
     }
     if (e.altKey && e.key.toLowerCase() === "e") {
         e.preventDefault();
@@ -2905,19 +2924,26 @@ document.addEventListener("keydown", (e) => {
     }
 });
 
-document.getElementById("brand-logo")?.addEventListener("click", () => {
+document.getElementById("brand-logo")?.addEventListener("click", (e) => {
     logoTapCount += 1;
     clearTimeout(logoTapTimer);
     if (logoTapCount >= 5) {
+        e.preventDefault();
         logoTapCount = 0;
-        requireAdminAuth(() => setLiveEditorMode(true));
+        requireAdminAuth(goToAdminPage);
         return;
     }
     logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 1500);
 });
 
 async function initApp() {
-    showLoading(activeCanvasPage === "nosotros" ? "Cargando Nosotros..." : "Cargando Dulce Club...");
+    showLoading(
+        PAGE_MODE === "admin"
+            ? "Cargando Panel Admin..."
+            : activeCanvasPage === "nosotros"
+                ? "Cargando Nosotros..."
+                : "Cargando Dulce Club..."
+    );
     recordVisitStat();
     ensureNosotrosCartButton();
     ensureLiveBlankButton();
@@ -2936,6 +2962,17 @@ async function initApp() {
     renderStatsView();
     applyLayoutToStorefront();
     positionAdminMenuButtonTopLeft();
+
+    const params = new URLSearchParams(window.location.search);
+    if (PAGE_MODE === "admin") {
+        requireAdminAuth(() => {
+            document.getElementById("admin-panel")?.classList.remove("hidden");
+            switchAdminView("view-config", "1. Información General");
+        });
+    } else if (params.get("editor") === "1") {
+        requireAdminAuth(() => setLiveEditorMode(true));
+    }
+
     hideLoading(200);
 }
 
