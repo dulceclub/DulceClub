@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dulce Club</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="index">
+    <div id="storefront-view">
+        <div class="editorial-ribbon" id="editorial-ribbon">
+            Pedidos con anticipación · Retiro y entregas coordinadas por WhatsApp
+        </div>
+
+        <header class="topbar" id="inicio">
+            <div class="treat-rain" id="treat-rain" aria-hidden="true"></div>
+
+            <button class="menu-toggle-btn" type="button" id="menu-toggle-btn" aria-label="Abrir menú de navegación" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <div class="logo-container">
+                <img
+                    src="LogoDulce.png"
+                    alt="Dulce Club"
+                    class="brand-logo"
+                    id="brand-logo"
+                />
+            </div>
+
+            <button class="header-cart-btn" type="button" id="header-cart-btn" aria-label="Abrir carrito">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                </svg>
+                <span>Tu pedido</span>
+                <span class="header-cart-count" id="header-cart-count">0</span>
+            </button>
+        </header>
+
+        <div class="nav-backdrop hidden" id="nav-backdrop"></div>
+
+        <nav class="drawer-nav hidden" id="drawer-nav" aria-label="Navegación principal">
+            <div class="drawer-header">
+                <strong>Menú</strong>
+                <button class="close-drawer-btn" type="button" id="close-nav-btn" aria-label="Cerrar menú">×</button>
+            </div>
+            <div class="drawer-links">
+                <a href="#inicio" class="drawer-link" data-nav-target="inicio">Inicio</a>
+                <a href="#banners" class="drawer-link" data-nav-target="banners">Novedades</a>
+                <a href="#catalogo" class="drawer-link" data-nav-target="catalogo">Catálogo</a>
+                <a href="nosotros.html" class="drawer-link">Nosotros</a>
+                <a href="#contacto" class="drawer-link" data-nav-target="contacto">Contacto</a>
+            </div>
+        </nav>
+
+        <aside class="live-editor-bar hidden" id="live-editor-bar" aria-label="Editor visual en página">
+            <div class="live-editor-left">
+                <span class="live-badge">Editor en vivo</span>
+                <label class="live-select-wrap">
+                    <span>Grilla</span>
+                    <select id="live-catalog-cols">
+                        <option value="auto">Auto</option>
+                        <option value="2">2 cols</option>
+                        <option value="3">3 cols</option>
+                        <option value="4">4 cols</option>
+                    </select>
+                </label>
+                <button class="live-pill-btn" type="button" id="live-add-text-btn">+ Párrafo libre</button>
+                <label class="live-pill-btn file-pill-btn">
+                    + Imagen libre
+                    <input type="file" id="live-upload-img-input" accept="image/*" multiple hidden />
+                </label>
+                <button class="live-pill-btn" type="button" id="live-reset-layout-btn">Restaurar orden</button>
+            </div>
+            <div class="live-editor-right">
+                <button class="live-pill-btn" type="button" id="live-open-admin-btn">Panel admin</button>
+                <button class="live-pill-btn solid" type="button" id="live-exit-editor-btn">Listo</button>
+            </div>
+        </aside>
+
+        <div class="storefront-sections" id="storefront-sections">
+            <section class="banner-carousel-section" id="banners" data-section-id="banners" aria-label="Banners informativos">
+                <div class="banner-carousel-box" id="banner-carousel-display"></div>
+            </section>
+
+            <main class="container" id="catalogo" data-section-id="catalogo">
+                <section class="catalog-column" aria-label="Catálogo de productos">
+                    <div class="catalog-head">
+                        <p class="editorial-kicker">Colección</p>
+                        <h1 class="editorial-title">Pastelería &amp; pedido</h1>
+                    </div>
+                    <div class="category-bar" id="category-bar" role="tablist" aria-label="Categorías del catálogo"></div>
+                    <div class="grid" id="product-list"></div>
+                </section>
+            </main>
+
+            <section class="about-section" id="nosotros" data-section-id="nosotros" aria-label="Nosotros">
+                <div class="about-box" id="about-display"></div>
+            </section>
+
+            <section class="contact-section" id="contacto" data-section-id="contacto" aria-label="Contacto">
+                <div class="contact-card">
+                    <div class="contact-header-grid">
+                        <div class="contact-banner">
+                            <p class="contact-kicker">Atención &amp; pedidos</p>
+                            <h2 class="contact-headline">Donde cada antojo se vuelve dulce.</h2>
+                            <p class="contact-subcopy">Coordinamos retiros, envíos y consultas personalizadas en horario de taller.</p>
+                        </div>
+                        <div class="contact-meta-box">
+                            <span>Canal directo</span>
+                            <strong>WhatsApp &amp; Instagram</strong>
+                        </div>
+                    </div>
+
+                    <div class="contact-links-grid">
+                        <a class="contact-link-row" id="contact-ig-link" href="https://www.instagram.com/dulce_club_/" target="_blank" rel="noopener noreferrer">
+                            <div class="contact-link-left">
+                                <span class="contact-icon" aria-hidden="true">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                                        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                                    </svg>
+                                </span>
+                                <div>
+                                    <small>INSTAGRAM</small>
+                                    <strong id="contact-ig-handle">@dulce_club_</strong>
+                                </div>
+                            </div>
+                            <span class="contact-arrow" aria-hidden="true">↗</span>
+                        </a>
+
+                        <a class="contact-link-row" id="contact-wa-link" href="https://wa.me/5493454961661" target="_blank" rel="noopener noreferrer">
+                            <div class="contact-link-left">
+                                <span class="contact-icon" aria-hidden="true">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.47 0 .11 5.36.11 11.95c0 2.1.55 4.15 1.59 5.96L0 24l6.28-1.65a11.9 11.9 0 0 0 5.77 1.47h.01c6.59 0 11.95-5.36 11.95-11.95 0-3.19-1.24-6.19-3.49-8.39zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.73.98 1-3.63-.24-.37a9.88 9.88 0 0 1-1.52-5.24C2.17 6.46 6.62 2 12.06 2c2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.91-9.88 9.91zm5.42-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/>
+                                    </svg>
+                                </span>
+                                <div>
+                                    <small>WHATSAPP PEDIDOS</small>
+                                    <strong id="contact-wa-display">+549 3454 96-1661</strong>
+                                </div>
+                            </div>
+                            <span class="contact-arrow" aria-hidden="true">↗</span>
+                        </a>
+
+                        <a class="contact-link-row" href="nosotros.html">
+                            <div class="contact-link-left">
+                                <span class="contact-icon" aria-hidden="true">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 20h9"></path>
+                                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                                    </svg>
+                                </span>
+                                <div>
+                                    <small>HISTORIA &amp; TALLER</small>
+                                    <strong>Conocé Nosotros</strong>
+                                </div>
+                            </div>
+                            <span class="contact-arrow" aria-hidden="true">→</span>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <section class="page-free-canvas-section" id="lienzo-inicio" data-section-id="lienzo_inicio" aria-label="Lienzo libre">
+                <div class="free-canvas" id="index-free-canvas" data-canvas-page="index"></div>
+            </section>
+        </div>
+
+        <footer class="footer"></footer>
+    </div>
+
+    <div class="cart-backdrop hidden" id="cart-backdrop"></div>
+
+    <aside class="cart-drawer hidden" id="cart-drawer" aria-label="Carrito de compras">
+        <div class="cart-header">
+            <h2>Tu pedido</h2>
+            <div class="cart-header-actions">
+                <button class="btn-link" type="button" id="clear-cart-btn">Vaciar</button>
+                <button class="close-drawer-btn" type="button" id="close-cart-btn" aria-label="Cerrar carrito">×</button>
+            </div>
+        </div>
+        <ul id="cart-items" class="cart-list"></ul>
+        <div class="cart-total">
+            <span>Total</span>
+            <strong id="cart-total-amount">$0</strong>
+        </div>
+
+        <form id="customer-form" class="customer-form">
+            <label for="delivery-date">Fecha de entrega / retiro</label>
+            <input id="delivery-date" type="date" required />
+            <label for="delivery-time">Hora aproximada</label>
+            <input id="delivery-time" type="time" required />
+            <label for="customer-name">Tu nombre</label>
+            <input id="customer-name" type="text" placeholder="Ej: Lucía" />
+            <label for="customer-note">Aclaraciones</label>
+            <input id="customer-note" type="text" placeholder="Ej: sin frutos secos, dedicatoria..." />
+            <button type="button" class="btn-primary" id="send-whatsapp-btn">Enviar pedido por WhatsApp</button>
+        </form>
+    </aside>
+
+    <section class="admin-standalone hidden" id="admin-panel" aria-label="Panel de administración">
+        <div class="admin-topbar">
+            <h2>Panel de administración</h2>
+            <div class="admin-topbar-actions">
+                <button class="btn-secondary" type="button" id="admin-to-live-editor-btn">Editor en vivo</button>
+                <button class="btn-secondary" type="button" id="exit-admin-btn">Volver a la tienda</button>
+            </div>
+        </div>
+
+        <div class="admin-nav-dropdown-bar">
+            <label for="admin-section-nav">Ir a sección:</label>
+            <select id="admin-section-nav">
+                <option value="acc-config">Configuración general</option>
+                <option value="acc-banners">Banners</option>
+                <option value="acc-catalog">Categorías y productos</option>
+                <option value="acc-canvas">Inspector de lienzos libres</option>
+            </select>
+        </div>
+
+        <details class="admin-accordion" id="acc-config" open>
+            <summary>Configuración general</summary>
+            <div class="admin-card">
+                <label for="cfg-brand">Nombre del emprendimiento</label>
+                <input id="cfg-brand" type="text" />
+                <label for="cfg-ribbon">Cinta superior</label>
+                <input id="cfg-ribbon" type="text" />
+                <label for="cfg-whatsapp">WhatsApp (con código de país, sin +)</label>
+                <input id="cfg-whatsapp" type="text" />
+                <label for="cfg-instagram">Instagram (URL o @usuario)</label>
+                <input id="cfg-instagram" type="text" />
+                <label for="cfg-logo-file">Logo (archivo)</label>
+                <input id="cfg-logo-file" type="file" accept="image/*" />
+                <label for="cfg-logo-url">Logo (URL alternativa)</label>
+                <input id="cfg-logo-url" type="text" placeholder="LogoDulce.png" />
+                <div class="admin-form-actions">
+                    <button class="btn-secondary" type="button" id="save-config-btn">Guardar configuración</button>
+                    <button class="btn-secondary" type="button" id="reset-logo-btn">Restaurar logo</button>
+                </div>
+            </div>
+        </details>
+
+        <details class="admin-accordion" id="acc-banners">
+            <summary>Banners</summary>
+            <div class="admin-card">
+                <h3 id="banner-form-title">Nuevo / editar banner</h3>
+                <label for="banner-title">Título</label>
+                <input id="banner-title" type="text" />
+                <label for="banner-text">Texto</label>
+                <textarea id="banner-text" rows="2"></textarea>
+                <label for="banner-image-file">Imagen de fondo (archivo)</label>
+                <input id="banner-image-file" type="file" accept="image/*" />
+                <label for="banner-image-url">Imagen de fondo (URL)</label>
+                <input id="banner-image-url" type="text" />
+                <div class="admin-form-actions">
+                    <button class="btn-secondary" type="button" id="save-banner-btn">Guardar banner</button>
+                    <button class="btn-secondary hidden" type="button" id="cancel-banner-edit-btn">Cancelar</button>
+                </div>
+                <div id="admin-banners" class="banner-manage-list"></div>
+            </div>
+        </details>
+
+        <details class="admin-accordion" id="acc-catalog">
+            <summary>Categorías y productos</summary>
+            <div class="admin-grid">
+                <div class="admin-card">
+                    <h3>Categorías</h3>
+                    <div class="inline-row">
+                        <input id="new-category-name" type="text" placeholder="Nueva categoría" />
+                        <button class="btn-secondary inline-btn" type="button" id="add-category-btn">Agregar</button>
+                    </div>
+                    <div id="admin-categories" class="category-manage-list"></div>
+                </div>
+
+                <div class="admin-card">
+                    <h3 id="form-title">Agregar producto</h3>
+                    <label for="prod-category">Categoría</label>
+                    <select id="prod-category"></select>
+                    <label for="prod-name">Nombre</label>
+                    <input id="prod-name" type="text" />
+                    <label for="prod-price">Precio (ARS)</label>
+                    <input id="prod-price" type="number" min="0" step="100" />
+                    <label for="prod-desc">Descripción</label>
+                    <textarea id="prod-desc" rows="2"></textarea>
+                    <label for="prod-files">Fotos (archivos)</label>
+                    <input id="prod-files" type="file" accept="image/*" multiple />
+                    <label for="prod-urls">Fotos (URLs separadas por coma o salto de línea)</label>
+                    <textarea id="prod-urls" rows="2"></textarea>
+                    <div id="edit-images-section" class="hidden">
+                        <label>Fotos actuales</label>
+                        <div id="edit-images-grid" class="edit-images-grid"></div>
+                    </div>
+                    <div class="admin-form-actions">
+                        <button class="btn-primary" type="button" id="add-product-btn">Guardar producto</button>
+                        <button class="btn-secondary hidden" type="button" id="cancel-edit-btn">Cancelar edición</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-card">
+                <h3>Productos cargados</h3>
+                <div id="admin-products"></div>
+            </div>
+        </details>
+
+        <details class="admin-accordion" id="acc-canvas">
+            <summary>Inspector de lienzos libres</summary>
+            <div class="admin-card">
+                <div class="inline-row">
+                    <select id="canvas-page-select">
+                        <option value="index">Página: Inicio</option>
+                        <option value="nosotros">Página: Nosotros</option>
+                    </select>
+                    <button class="btn-secondary inline-btn" type="button" id="admin-add-story-text">+ Párrafo</button>
+                    <label class="btn-secondary inline-btn file-pill-btn">
+                        + Imagen
+                        <input type="file" id="admin-story-img-file" accept="image/*" multiple hidden />
+                    </label>
+                </div>
+                <label for="story-item-select">Elemento seleccionado</label>
+                <select id="story-item-select"></select>
+                <div class="inspector-grid">
+                    <div><label for="story-pos-x">X (px)</label><input id="story-pos-x" type="number" /></div>
+                    <div><label for="story-pos-y">Y (px)</label><input id="story-pos-y" type="number" /></div>
+                    <div><label for="story-width">Ancho (px)</label><input id="story-width" type="number" min="80" /></div>
+                    <div><label for="story-height">Alto (px)</label><input id="story-height" type="number" min="60" /></div>
+                </div>
+                <div id="story-text-editor-wrap">
+                    <label for="story-item-text">Texto del párrafo</label>
+                    <textarea id="story-item-text" rows="3"></textarea>
+                </div>
+                <div class="admin-form-actions">
+                    <button class="btn-secondary" type="button" id="story-apply-item-btn">Aplicar cambios</button>
+                    <button class="btn-secondary" type="button" id="story-bring-front-btn">Traer al frente</button>
+                    <button class="btn-secondary" type="button" id="story-delete-item-btn">Eliminar elemento</button>
+                </div>
+            </div>
+        </details>
+    </section>
+
+    <button class="whatsapp-float" type="button" id="floating-whatsapp-btn" aria-label="Consultar por WhatsApp">
+        <svg class="whatsapp-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.47 0 .11 5.36.11 11.95c0 2.1.55 4.15 1.59 5.96L0 24l6.28-1.65a11.9 11.9 0 0 0 5.77 1.47h.01c6.59 0 11.95-5.36 11.95-11.95 0-3.19-1.24-6.19-3.49-8.39zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.73.98 1-3.63-.24-.37a9.88 9.88 0 0 1-1.52-5.24C2.17 6.46 6.62 2 12.06 2c2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.91-9.88 9.91zm5.42-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/>
+        </svg>
+        <span>WhatsApp</span>
+    </button>
+
+    <script src="app.js"></script>
+</body>
+</html>
