@@ -6,62 +6,54 @@
     <title>Panel Admin · Dulce Club</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body data-page="admin">
+    <!-- Pantalla de carga -->
     <div class="loading-overlay" id="loading-overlay" aria-live="polite" aria-busy="true">
         <div class="loading-card">
-            <svg class="loading-bowl-svg" viewBox="0 0 200 165" width="195" height="160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <g transform="rotate(6 82 104)">
-                    <ellipse cx="74" cy="84" rx="54" ry="16" fill="#5e3a25" />
-                    <ellipse cx="74" cy="86" rx="50" ry="13.5" fill="#f7ece4" />
-                    <g class="whisk-arm">
-                        <g transform="translate(88 80) rotate(-52)">
-                            <g fill="none" stroke="#3b2316" stroke-width="2" stroke-linecap="round">
-                                <path d="M0 0 C18 -16, 42 -16, 68 0" />
-                                <path d="M0 0 C18 16, 42 16, 68 0" />
-                                <path d="M0 0 C18 -9, 42 -9, 68 0" />
-                                <path d="M0 0 C18 9, 42 9, 68 0" />
-                                <path d="M0 0 L68 0" />
-                            </g>
-                            <rect x="65" y="-7" width="44" height="14" rx="7" fill="#7c4d32" />
-                            <circle cx="99" cy="0" r="2.8" fill="#faf7f4" />
-                        </g>
-                    </g>
-                    <g class="batter-swirl">
-                        <path d="M25 86 C35 76, 60 74, 78 78 C83 73, 89 69, 94 72 C98 75, 108 79, 123 85 C120 96, 33 100, 25 86 Z" fill="#f7ece4" />
-                        <path d="M38 87 C52 80, 78 79, 100 85" fill="none" stroke="#e5c6c2" stroke-width="2.2" stroke-linecap="round" />
-                        <path d="M50 92 C66 86, 88 85, 112 90" fill="none" stroke="#e5c6c2" stroke-width="1.8" stroke-linecap="round" />
-                    </g>
-                    <path d="M18 84 C18 128, 46 144, 74 144 C102 144, 130 128, 130 84 C130 98, 18 98, 18 84 Z" fill="#e59a8e" />
-                    <path d="M18 84 C18 99, 130 99, 130 84" fill="none" stroke="#f3dedb" stroke-width="3.5" stroke-linecap="round" />
-                    <path d="M31 103 C33 120, 46 131, 61 134" fill="none" stroke="#f3dedb" stroke-width="3.2" stroke-linecap="round" opacity="0.7" />
+            <svg class="loading-bowl-svg" width="160" height="140" viewBox="0 0 160 140" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle class="batter-drop drop-1" cx="62" cy="60" r="5" fill="#7c4d32" />
+                <circle class="batter-drop drop-2" cx="48" cy="68" r="4" fill="#c98b7f" />
+                <circle class="batter-drop drop-3" cx="76" cy="54" r="3.5" fill="#7c4d32" />
+                <g class="whisk-arm">
+                    <line x1="96" y1="78" x2="128" y2="18" stroke="#7c4d32" stroke-width="5" stroke-linecap="round" />
+                    <ellipse cx="96" cy="78" rx="11" ry="18" transform="rotate(28 96 78)" stroke="#7c4d32" stroke-width="3" fill="none" />
+                    <ellipse cx="96" cy="78" rx="5" ry="18" transform="rotate(28 96 78)" stroke="#7c4d32" stroke-width="2.2" fill="none" />
+                </g>
+                <g transform="rotate(-12 78 92)">
+                    <path class="batter-swirl" d="M36 86 C52 78, 96 78, 114 86 C110 98, 42 98, 36 86 Z" fill="#e5c6c2" />
+                    <path d="M28 84 H122 C122 114, 98 124, 75 124 C52 124, 28 114, 28 84 Z" fill="#f3dedb" stroke="#7c4d32" stroke-width="3.5" stroke-linejoin="round" />
+                    <rect x="24" y="79" width="102" height="8" rx="4" fill="#7c4d32" />
                 </g>
             </svg>
             <p class="loading-text" id="loading-text">Cargando Panel Admin...</p>
         </div>
     </div>
 
+    <!-- Barra lateral del panel admin -->
     <div class="admin-sidebar-backdrop hidden" id="admin-sidebar-backdrop"></div>
-    <aside class="admin-sidebar hidden" id="admin-sidebar" aria-label="Secciones de administración">
+    <aside class="admin-sidebar hidden" id="admin-sidebar" aria-label="Menú del panel de administración">
         <div class="admin-sidebar-head">
-            <strong>Secciones</strong>
-            <button class="close-drawer-btn" type="button" id="close-admin-sidebar-btn" aria-label="Cerrar barra lateral">×</button>
+            <span>Secciones</span>
+            <button class="close-drawer-btn" type="button" id="close-admin-sidebar-btn" aria-label="Cerrar menú admin">×</button>
         </div>
         <nav class="admin-sidebar-nav" id="admin-section-nav">
-            <button type="button" class="admin-nav-item active" data-admin-view="view-config">1. Información General</button>
-            <button type="button" class="admin-nav-item" data-admin-view="view-catalog">2. Categorías y productos</button>
-            <button type="button" class="admin-nav-item" data-admin-view="view-cake-builder">3. Personalizado de tortas</button>
-            <button type="button" class="admin-nav-item" data-admin-view="view-banners">4. Banners</button>
-            <button type="button" class="admin-nav-item" data-admin-view="view-stats">5. Estadísticas</button>
+            <button class="admin-nav-item active" type="button" data-admin-view="view-config">1. Información General</button>
+            <button class="admin-nav-item" type="button" data-admin-view="view-catalog">2. Categorías y productos</button>
+            <button class="admin-nav-item" type="button" data-admin-view="view-cakes">3. Personalizado de tortas</button>
+            <button class="admin-nav-item" type="button" data-admin-view="view-banners">4. Banners</button>
+            <button class="admin-nav-item" type="button" data-admin-view="view-stats">5. Estadísticas</button>
         </nav>
     </aside>
 
-    <section class="admin-standalone" id="admin-panel" aria-label="Panel de administración">
+    <!-- Panel de administración -->
+    <section class="admin-standalone hidden" id="admin-panel">
         <div class="admin-topbar">
             <div class="admin-topbar-left">
-                <button class="menu-toggle-btn admin-sidebar-toggle" type="button" id="admin-sidebar-toggle-btn" aria-label="Abrir secciones del panel">
+                <button class="menu-toggle-btn admin-sidebar-toggle" id="admin-sidebar-toggle-btn" type="button" aria-label="Abrir secciones del panel">
                     <span></span>
                     <span></span>
                     <span></span>
@@ -69,63 +61,73 @@
                 <h2 id="admin-active-title">1. Información General</h2>
             </div>
             <div class="admin-topbar-actions">
-                <a class="btn-secondary" href="index.html?editor=1" id="admin-go-index-editor-btn">Ir a index (lienzo)</a>
-                <a class="btn-secondary" href="nosotros.html?editor=1" id="admin-go-nosotros-editor-btn">Ir a nosotros (lienzo)</a>
-                <a class="btn-secondary" href="index.html" id="exit-admin-btn">Volver a la tienda</a>
+                <a class="btn-secondary" id="admin-to-live-editor-btn" href="index.html?editor=1">Editor en vivo</a>
+                <a class="btn-secondary" id="exit-admin-btn" href="index.html">Ver tienda</a>
             </div>
         </div>
 
         <!-- 1. Información General -->
-        <section class="admin-view-section" id="view-config" data-admin-view-panel>
+        <div class="admin-view-section" id="view-config" data-admin-view-panel>
             <div class="admin-card">
-                <label for="cfg-brand">Nombre del emprendimiento</label>
-                <input id="cfg-brand" type="text" />
-                <label for="cfg-ribbon">Cinta superior</label>
-                <input id="cfg-ribbon" type="text" />
+                <h3>Configuración general</h3>
+                <label for="cfg-brand">Nombre de la marca</label>
+                <input id="cfg-brand" type="text" placeholder="Dulce Club" />
+
+                <label for="cfg-ribbon">Texto cinta superior</label>
+                <input id="cfg-ribbon" type="text" placeholder="Pedidos con anticipación..." />
+
                 <label for="cfg-whatsapp">WhatsApp (con código de país, sin +)</label>
-                <input id="cfg-whatsapp" type="text" inputmode="numeric" />
+                <input id="cfg-whatsapp" type="text" placeholder="5493454961661" />
+
                 <label for="cfg-instagram">Instagram (URL o @usuario)</label>
-                <input id="cfg-instagram" type="text" />
-                <label for="cfg-logo-file">Logo (archivo)</label>
+                <input id="cfg-instagram" type="text" placeholder="https://www.instagram.com/dulce_club_/" />
+
+                <label for="cfg-logo-file">Subir logo (archivo)</label>
                 <input id="cfg-logo-file" type="file" accept="image/*" />
-                <label for="cfg-logo-url">Logo (URL alternativa)</label>
+
+                <label for="cfg-logo-url">O URL del logo</label>
                 <input id="cfg-logo-url" type="text" placeholder="LogoDulce.png" />
+
                 <div class="admin-form-actions">
-                    <button class="btn-secondary" type="button" id="save-config-btn">Guardar configuración</button>
+                    <button class="btn-primary inline-btn" type="button" id="save-config-btn">Guardar configuración</button>
                     <button class="btn-secondary" type="button" id="reset-logo-btn">Restaurar logo</button>
                 </div>
             </div>
-        </section>
+        </div>
 
         <!-- 2. Categorías y productos -->
-        <section class="admin-view-section hidden" id="view-catalog" data-admin-view-panel>
+        <div class="admin-view-section hidden" id="view-catalog" data-admin-view-panel>
             <div class="admin-grid">
                 <div class="admin-card">
                     <h3>Categorías</h3>
                     <div class="inline-row">
-                        <input id="new-category-name" type="text" placeholder="Nueva categoría" />
-                        <button class="btn-secondary inline-btn" type="button" id="add-category-btn">Agregar</button>
+                        <input id="new-category-name" type="text" placeholder="Nueva categoría (ej: Box dulce)" />
+                        <button class="btn-primary inline-btn" type="button" id="add-category-btn">Agregar</button>
                     </div>
-                    <div id="admin-categories" class="category-manage-list"></div>
+                    <div class="category-manage-list" id="admin-categories"></div>
                 </div>
 
                 <div class="admin-card">
                     <h3 id="form-title">Agregar producto</h3>
-                    <label>Categorías (podés marcar varias)</label>
-                    <div id="prod-categories-checkboxes" class="multi-check-grid"></div>
-                    <label for="prod-name">Nombre</label>
-                    <input id="prod-name" type="text" />
-                    <label for="prod-price">Precio base (ARS)</label>
-                    <input id="prod-price" type="number" min="0" step="100" />
+
+                    <label>Categorías</label>
+                    <div class="multi-check-grid" id="prod-categories-checkboxes"></div>
+
+                    <label for="prod-name">Nombre del producto</label>
+                    <input id="prod-name" type="text" placeholder="Ej: Budín de chocolate" />
+
+                    <label for="prod-price">Precio (ARS)</label>
+                    <input id="prod-price" type="number" class="price-input-narrow" min="0" placeholder="6500" />
+
                     <label for="prod-desc">Descripción</label>
-                    <textarea id="prod-desc" rows="2"></textarea>
+                    <textarea id="prod-desc" rows="2" placeholder="Ej: Húmedo, con chips de chocolate"></textarea>
 
                     <div class="admin-toggle-box">
                         <label class="checkbox-inline">
                             <input type="checkbox" id="prod-customizable" />
-                            <span>Habilitar «Hacé tu propia torta» para este producto</span>
+                            <span>Permitir personalizar (Hacé tu propia torta)</span>
                         </label>
-                        <div id="prod-cake-toggles" class="prod-cake-toggles hidden">
+                        <div class="prod-cake-toggles hidden" id="prod-cake-toggles">
                             <label class="checkbox-inline">
                                 <input type="checkbox" id="prod-allow-tiers" checked />
                                 <span>Permitir elegir pisos</span>
@@ -136,21 +138,24 @@
                             </label>
                             <label class="checkbox-inline">
                                 <input type="checkbox" id="prod-allow-toppers" checked />
-                                <span>Permitir elegir toppers / decoraciones</span>
+                                <span>Permitir elegir decoración / toppers</span>
                             </label>
                         </div>
                     </div>
 
-                    <label for="prod-files">Fotos (archivos)</label>
-                    <input id="prod-files" type="file" accept="image/*" multiple />
-                    <label for="prod-urls">Fotos (URLs separadas por coma o salto de línea)</label>
-                    <textarea id="prod-urls" rows="2"></textarea>
-                    <div id="edit-images-section" class="hidden">
+                    <div class="hidden" id="edit-images-section">
                         <label>Fotos actuales</label>
-                        <div id="edit-images-grid" class="edit-images-grid"></div>
+                        <div class="edit-images-grid" id="edit-images-grid"></div>
                     </div>
+
+                    <label for="prod-files">Subir fotos</label>
+                    <input id="prod-files" type="file" accept="image/*" multiple />
+
+                    <label for="prod-urls">O URLs de fotos (separadas por coma o salto de línea)</label>
+                    <textarea id="prod-urls" rows="2" placeholder="https://..."></textarea>
+
                     <div class="admin-form-actions">
-                        <button class="btn-primary" type="button" id="add-product-btn">Guardar producto</button>
+                        <button class="btn-primary inline-btn" type="button" id="add-product-btn">Guardar producto</button>
                         <button class="btn-secondary hidden" type="button" id="cancel-edit-btn">Cancelar edición</button>
                     </div>
                 </div>
@@ -158,82 +163,94 @@
 
             <div class="admin-card">
                 <h3>Productos cargados</h3>
-                <div id="admin-products"></div>
+                <div class="banner-manage-list" id="admin-products"></div>
             </div>
-        </section>
+        </div>
 
         <!-- 3. Personalizado de tortas -->
-        <section class="admin-view-section hidden" id="view-cake-builder" data-admin-view-panel>
-            <div class="admin-card">
-                <div class="cake-admin-grid">
-                    <div class="cake-admin-box">
-                        <h3>Configuración de pisos</h3>
-                        <label for="cake-cfg-max-tiers">Máximo de pisos permitidos</label>
-                        <input id="cake-cfg-max-tiers" type="number" min="1" max="10" value="4" />
-                        <label for="cake-cfg-tier-price">Precio extra por cada piso adicional (ARS)</label>
-                        <input id="cake-cfg-tier-price" type="number" min="0" step="100" value="3000" />
-                        <div class="admin-form-actions">
-                            <button class="btn-secondary" type="button" id="save-cake-tiers-btn">Guardar pisos</button>
-                        </div>
-                    </div>
+        <div class="admin-view-section hidden" id="view-cakes" data-admin-view-panel>
+            <div class="cake-admin-grid">
+                <div class="cake-admin-box">
+                    <h3>Pisos</h3>
+                    <label for="cake-cfg-max-tiers">Máximo de pisos</label>
+                    <input id="cake-cfg-max-tiers" type="number" min="1" max="10" value="4" />
 
-                    <div class="cake-admin-box">
-                        <h3>Rellenos</h3>
-                        <div class="inline-row">
-                            <input id="new-filling-name" type="text" placeholder="Ej: Dulce de leche" />
-                            <input id="new-filling-price" type="number" min="0" step="100" placeholder="Precio ($)" class="price-input-narrow" />
-                            <button class="btn-secondary inline-btn" type="button" id="add-filling-btn">Agregar</button>
-                        </div>
-                        <div id="admin-fillings-list" class="category-manage-list"></div>
-                    </div>
+                    <label for="cake-cfg-tier-price">Precio por piso extra (ARS)</label>
+                    <input id="cake-cfg-tier-price" type="number" min="0" value="3000" />
 
-                    <div class="cake-admin-box">
-                        <h3>Toppers / decoraciones</h3>
-                        <div class="inline-row">
-                            <input id="new-topper-name" type="text" placeholder="Ej: Mariposas doradas" />
-                            <input id="new-topper-price" type="number" min="0" step="100" placeholder="Precio ($)" class="price-input-narrow" />
-                            <button class="btn-secondary inline-btn" type="button" id="add-topper-btn">Agregar</button>
-                        </div>
-                        <div id="admin-toppers-list" class="category-manage-list"></div>
-                    </div>
+                    <button class="btn-primary" type="button" id="save-cake-tiers-btn">Guardar pisos</button>
+                </div>
+
+                <div class="cake-admin-box">
+                    <h3>Rellenos</h3>
+                    <label for="new-filling-name">Nombre del relleno</label>
+                    <input id="new-filling-name" type="text" placeholder="Ej: Dulce de leche" />
+
+                    <label for="new-filling-price">Adicional (ARS)</label>
+                    <input id="new-filling-price" type="number" min="0" placeholder="0" />
+
+                    <button class="btn-primary" type="button" id="add-filling-btn">Agregar relleno</button>
+                    <div class="category-manage-list" id="admin-fillings-list"></div>
+                </div>
+
+                <div class="cake-admin-box">
+                    <h3>Toppers / Decoración</h3>
+                    <label for="new-topper-name">Nombre del topper</label>
+                    <input id="new-topper-name" type="text" placeholder="Ej: Mariposas doradas" />
+
+                    <label for="new-topper-price">Adicional (ARS)</label>
+                    <input id="new-topper-price" type="number" min="0" placeholder="3500" />
+
+                    <button class="btn-primary" type="button" id="add-topper-btn">Agregar topper</button>
+                    <div class="category-manage-list" id="admin-toppers-list"></div>
                 </div>
             </div>
-        </section>
+        </div>
 
         <!-- 4. Banners -->
-        <section class="admin-view-section hidden" id="view-banners" data-admin-view-panel>
+        <div class="admin-view-section hidden" id="view-banners" data-admin-view-panel>
             <div class="admin-card">
                 <h3 id="banner-form-title">Nuevo / editar banner</h3>
+
                 <label for="banner-title">Título</label>
-                <input id="banner-title" type="text" />
+                <input id="banner-title" type="text" placeholder="Ej: Pedidos con anticipación" />
+
                 <label for="banner-text">Texto</label>
-                <textarea id="banner-text" rows="2"></textarea>
-                <label for="banner-image-file">Imagen de fondo (archivo)</label>
+                <textarea id="banner-text" rows="2" placeholder="Descripción breve del banner"></textarea>
+
+                <label for="banner-image-file">Subir imagen de fondo</label>
                 <input id="banner-image-file" type="file" accept="image/*" />
-                <label for="banner-image-url">Imagen de fondo (URL)</label>
-                <input id="banner-image-url" type="text" />
+
+                <label for="banner-image-url">O URL de imagen</label>
+                <input id="banner-image-url" type="text" placeholder="https://..." />
+
                 <div class="admin-form-actions">
-                    <button class="btn-secondary" type="button" id="save-banner-btn">Guardar banner</button>
-                    <button class="btn-secondary hidden" type="button" id="cancel-banner-edit-btn">Cancelar</button>
+                    <button class="btn-primary inline-btn" type="button" id="save-banner-btn">Guardar banner</button>
+                    <button class="btn-secondary hidden" type="button" id="cancel-banner-edit-btn">Cancelar edición</button>
                 </div>
-                <div id="admin-banners" class="banner-manage-list"></div>
             </div>
-        </section>
+
+            <div class="admin-card">
+                <h3>Banners activos</h3>
+                <div class="banner-manage-list" id="admin-banners"></div>
+            </div>
+        </div>
 
         <!-- 5. Estadísticas -->
-        <section class="admin-view-section hidden" id="view-stats" data-admin-view-panel>
+        <div class="admin-view-section hidden" id="view-stats" data-admin-view-panel>
             <div class="admin-card">
+                <h3>Resumen</h3>
                 <div class="stats-grid">
                     <div class="stat-box">
-                        <span>Navegación (visitas)</span>
+                        <span>Visitantes (este navegador)</span>
                         <strong id="stat-visits">0</strong>
                     </div>
                     <div class="stat-box">
-                        <span>Pedidos enviados por mensaje</span>
+                        <span>Pedidos enviados por WhatsApp</span>
                         <strong id="stat-orders-sent">0</strong>
                     </div>
                     <div class="stat-box">
-                        <span>Producto más seleccionado</span>
+                        <span>Producto más elegido</span>
                         <strong id="stat-top-product">—</strong>
                     </div>
                 </div>
@@ -241,10 +258,9 @@
                     <button class="btn-secondary" type="button" id="reset-stats-btn">Reiniciar estadísticas</button>
                 </div>
             </div>
-        </section>
+        </div>
     </section>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="app.js"></script>
 </body>
 </html>

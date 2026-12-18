@@ -7,6 +7,7 @@ const sb = window.supabase
 const CART_STORAGE_KEY = "dulce_club_cart_v2";
 const EXTRAS_STORAGE_KEY = "dulce_club_extras_v1";
 const STATS_STORAGE_KEY = "dulce_club_stats_v1";
+const CAKE_REF_BUCKET = "cake-references";
 const DEFAULT_LOGO = "LogoDulce.png";
 const DEFAULT_WHATSAPP = "5493454961661";
 const DEFAULT_INSTAGRAM = "https://www.instagram.com/dulce_club_/";
@@ -167,6 +168,42 @@ function renderStatsView() {
             topEl.textContent = `${entries[0][0]} (${entries[0][1]})`;
         }
     }
+}
+
+function dataUrlToBlob(dataUrl) {
+    const [header, base64] = String(dataUrl || "").split(",");
+    if (!header || !base64) return null;
+    const mimeMatch = header.match(/data:(.*?);base64/);
+    const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+    const binary = atob(base64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+}
+
+async function uploadCakeReferencePhoto(dataUrl, originalName = "referencia.jpg") {
+    if (!sb || !dataUrl) return "";
+    const blob = dataUrlToBlob(dataUrl);
+    if (!blob) return "";
+
+    const safeName = String(originalName || "referencia.jpg")
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, "-")
+        .slice(-40);
+    const filePath = `pedidos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName || "foto.jpg"}`;
+
+    const { error } = await sb.storage
+        .from(CAKE_REF_BUCKET)
+        .upload(filePath, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+
+    if (error) {
+        console.warn("No se pudo subir la foto de referencia a Storage:", error.message);
+        return "";
+    }
+
+    const { data } = sb.storage.from(CAKE_REF_BUCKET).getPublicUrl(filePath);
+    return data?.publicUrl || "";
 }
 
 function getLocalIsoDateWithOffset(offsetDays = 0) {
@@ -2477,7 +2514,7 @@ document.getElementById("cake-ref-clear-btn")?.addEventListener("click", () => {
     document.getElementById("cake-ref-preview-wrap")?.classList.add("hidden");
 });
 
-document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", () => {
+document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", async () => {
     const prod = state.products.find((p) => String(p.id) === String(activeCakeProductId));
     if (!prod) return;
     const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
@@ -2495,6 +2532,22 @@ document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", () =>
     if (!cakeReferencePhotoDataUrl) {
         alert("La foto de referencia es obligatoria para armar tu torta.");
         return;
+    }
+
+    const addCakeBtn = document.getElementById("cake-add-to-cart-btn");
+    if (addCakeBtn) {
+        addCakeBtn.disabled = true;
+        addCakeBtn.textContent = "Subiendo foto...";
+    }
+
+    let referencePhotoUrl = "";
+    try {
+        referencePhotoUrl = await uploadCakeReferencePhoto(cakeReferencePhotoDataUrl, cakeReferencePhotoName);
+    } finally {
+        if (addCakeBtn) {
+            addCakeBtn.disabled = false;
+            addCakeBtn.textContent = "Agregar al carrito";
+        }
     }
 
     const unitPrice = updateCakeBuilderTotal();
@@ -2521,7 +2574,9 @@ document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", () =>
             name: `${prod.name} (Personalizada)`,
             summary,
             unitPrice,
-            referencePhotoName: cakeReferencePhotoName
+            referencePhotoName: cakeReferencePhotoName,
+            referencePhotoDataUrl: cakeReferencePhotoDataUrl,
+            referencePhotoUrl
         }
     });
     recordProductSelectionStat(prod.name, 1);
@@ -2562,7 +2617,7 @@ document.addEventListener("click", (e) => {
     }
 });
 
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
     if (!e.target.closest("#send-whatsapp-btn")) return;
     const entries = state.cart.filter((i) => i && i.qty > 0);
     if (!entries.length) { alert("Agregá al menos un producto."); return; }
@@ -2594,6 +2649,8 @@ document.addEventListener("click", (e) => {
     const phone = (state.config.whatsapp || DEFAULT_WHATSAPP).replace(/\D/g, "");
     let total = 0;
     const lines = [`Hola! Quiero confirmar un pedido en *${state.config.brandName}*:`, ""];
+    const refFilesToShare = [];
+
     entries.forEach((item) => {
         const p = state.products.find((x) => String(x.id) === String(item.productId));
         if (!p && !item.custom) return;
@@ -2602,17 +2659,47 @@ document.addEventListener("click", (e) => {
         total += unit * item.qty;
         lines.push(`- ${item.qty}x ${name} (${formatPrice(unit * item.qty)})`);
         if (item.custom?.summary) lines.push(`  (${item.custom.summary})`);
-        if (item.custom?.referencePhotoName) lines.push(`  [Adjuntar foto de referencia: ${item.custom.referencePhotoName}]`);
+        if (item.custom?.referencePhotoUrl) {
+            lines.push(`  Foto de referencia: ${item.custom.referencePhotoUrl}`);
+        } else if (item.custom?.referencePhotoName) {
+            lines.push(`  [Adjuntar foto de referencia: ${item.custom.referencePhotoName}]`);
+        }
+        if (item.custom?.referencePhotoDataUrl) {
+            const blob = dataUrlToBlob(item.custom.referencePhotoDataUrl);
+            if (blob) {
+                refFilesToShare.push(
+                    new File([blob], item.custom.referencePhotoName || "referencia-torta.jpg", { type: blob.type || "image/jpeg" })
+                );
+            }
+        }
     });
+
     lines.push("", `*Total: ${formatPrice(total)}*`, `Fecha: ${date}`, `Hora: ${time}`);
     const name = document.getElementById("customer-name").value.trim();
     const note = document.getElementById("customer-note").value.trim();
     if (name) lines.push(`Nombre: ${name}`);
     if (note) lines.push(`Aclaraciones: ${note}`);
 
+    const messageText = lines.join("\n");
     recordOrderSentStat();
     renderStatsView();
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
+
+    if (refFilesToShare.length && navigator.canShare && navigator.share) {
+        try {
+            if (navigator.canShare({ files: refFilesToShare })) {
+                await navigator.share({
+                    title: `Pedido ${state.config.brandName}`,
+                    text: messageText,
+                    files: refFilesToShare
+                });
+                return;
+            }
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+        }
+    }
+
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(messageText)}`, "_blank", "noopener,noreferrer");
 });
 
 document.getElementById("floating-whatsapp-btn")?.addEventListener("click", () => {

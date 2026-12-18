@@ -33,6 +33,7 @@
 html {
     scroll-behavior: smooth;
     overflow-x: clip;
+    overscroll-behavior-x: none;
 }
 
 body {
@@ -42,6 +43,7 @@ body {
     color: var(--text);
     -webkit-font-smoothing: antialiased;
     overflow-x: clip;
+    overscroll-behavior-x: none;
 }
 
 button,
@@ -386,7 +388,10 @@ img {
     display: flex;
     flex-direction: column;
     gap: 1rem;
+    overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     animation: slideInLeft 0.22s ease;
 }
 
@@ -1245,7 +1250,7 @@ body:not(.is-canvas-editing) .block-resize-handle {
 }
 
 /* --------------------------------------------------------------------------
-   Modal Personalizador de Tortas (con scroll táctil arreglado para iOS)
+   Modal Personalizador de Tortas (solo scroll vertical en celular)
    -------------------------------------------------------------------------- */
 .cake-modal-backdrop {
     position: fixed;
@@ -1270,6 +1275,8 @@ body:not(.is-canvas-editing) .block-resize-handle {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    overflow-x: hidden;
+    touch-action: pan-y;
 }
 
 .cake-modal-header {
@@ -1294,9 +1301,11 @@ body:not(.is-canvas-editing) .block-resize-handle {
     flex: 1 1 auto;
     min-height: 0;
     padding: 1.25rem 1.35rem;
+    overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
+    touch-action: pan-y;
     display: flex;
     flex-direction: column;
     gap: 1.2rem;
@@ -1364,6 +1373,9 @@ body:not(.is-canvas-editing) .block-resize-handle {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    max-width: 100%;
+    overflow-x: hidden;
+    touch-action: pan-y;
 }
 
 .cake-tier-filling-group {
@@ -1386,6 +1398,9 @@ body:not(.is-canvas-editing) .block-resize-handle {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
     gap: 0.6rem;
+    max-width: 100%;
+    overflow-x: hidden;
+    touch-action: pan-y;
 }
 
 .cake-option-card {
@@ -1838,7 +1853,7 @@ body:not(.is-canvas-editing) .free-item-text {
 }
 
 /* --------------------------------------------------------------------------
-   Drawer de carrito
+   Drawer de carrito (solo scroll vertical en celular)
    -------------------------------------------------------------------------- */
 .cart-backdrop {
     position: fixed;
@@ -1860,7 +1875,11 @@ body:not(.is-canvas-editing) .free-item-text {
     border-left: 1px solid var(--border);
     box-shadow: -10px 0 30px rgba(34, 31, 29, 0.18);
     padding: 1.35rem;
+    overflow-x: hidden;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     display: flex;
     flex-direction: column;
     animation: slideInRight 0.22s ease;
@@ -1944,6 +1963,9 @@ body:not(.is-canvas-editing) .free-item-text {
     list-style: none;
     padding: 0;
     margin: 0 0 1rem;
+    max-width: 100%;
+    overflow-x: hidden;
+    touch-action: pan-y;
 }
 
 .cart-item {
@@ -2243,7 +2265,10 @@ body:not(.is-canvas-editing) .free-item-text {
     display: flex;
     flex-direction: column;
     gap: 0.9rem;
+    overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     animation: slideInLeft 0.22s ease;
 }
 
