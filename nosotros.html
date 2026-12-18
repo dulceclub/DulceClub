@@ -95,7 +95,6 @@
                 <a href="index.html#catalogo" class="drawer-link">Catálogo</a>
                 <a href="nosotros.html" class="drawer-link">Nosotros</a>
                 <a href="index.html#contacto" class="drawer-link">Contacto</a>
-                <button type="button" class="drawer-link" id="drawer-admin-btn">Panel admin</button>
             </div>
         </nav>
 
@@ -110,18 +109,12 @@
             </div>
             <div class="live-editor-right">
                 <button class="live-pill-btn hidden" type="button" id="save-canvas-btn">Guardar lienzo</button>
-                <button class="live-pill-btn" type="button" id="live-open-admin-btn">Panel admin</button>
+                <a class="live-pill-btn" href="admin.html" id="live-open-admin-btn">Panel admin</a>
                 <button class="live-pill-btn solid" type="button" id="live-exit-editor-btn">Listo</button>
             </div>
         </aside>
 
         <main class="about-page-main">
-            <section class="about-hero-card">
-                <p class="editorial-kicker">Nuestra historia</p>
-                <h1>Dulce Club</h1>
-                <p>Pastelería artesanal hecha a pedido, cuidando cada detalle desde la masa hasta la presentación.</p>
-            </section>
-
             <section class="page-free-canvas-section" aria-label="Lienzo libre de Nosotros">
                 <div class="free-canvas" id="nosotros-free-canvas" data-canvas-page="nosotros"></div>
             </section>
@@ -129,78 +122,6 @@
 
         <footer class="footer"></footer>
     </div>
-
-    <div class="admin-sidebar-backdrop hidden" id="admin-sidebar-backdrop"></div>
-    <aside class="admin-sidebar hidden" id="admin-sidebar" aria-label="Secciones de administración">
-        <div class="admin-sidebar-head">
-            <strong>Secciones</strong>
-            <button class="close-drawer-btn" type="button" id="close-admin-sidebar-btn" aria-label="Cerrar barra lateral">×</button>
-        </div>
-        <nav class="admin-sidebar-nav" id="admin-section-nav">
-            <button type="button" class="admin-nav-item active" data-admin-view="view-config">1. Información General</button>
-            <button type="button" class="admin-nav-item" data-admin-view="view-stats">5. Estadísticas</button>
-        </nav>
-    </aside>
-
-    <section class="admin-standalone hidden" id="admin-panel" aria-label="Panel de administración">
-        <div class="admin-topbar">
-            <div class="admin-topbar-left">
-                <button class="menu-toggle-btn admin-sidebar-toggle" type="button" id="admin-sidebar-toggle-btn" aria-label="Abrir secciones del panel">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </button>
-                <h2 id="admin-active-title">1. Información General</h2>
-            </div>
-            <div class="admin-topbar-actions">
-                <button class="btn-secondary" type="button" id="admin-to-live-editor-btn">Editor en vivo</button>
-                <button class="btn-secondary" type="button" id="exit-admin-btn">Volver a Nosotros</button>
-            </div>
-        </div>
-
-        <section class="admin-view-section" id="view-config" data-admin-view-panel>
-            <div class="admin-card">
-                <label for="cfg-brand">Nombre del emprendimiento</label>
-                <input id="cfg-brand" type="text" />
-                <label for="cfg-ribbon">Cinta superior</label>
-                <input id="cfg-ribbon" type="text" />
-                <label for="cfg-whatsapp">WhatsApp (con código de país, sin +)</label>
-                <input id="cfg-whatsapp" type="text" inputmode="numeric" />
-                <label for="cfg-instagram">Instagram (URL o @usuario)</label>
-                <input id="cfg-instagram" type="text" />
-                <label for="cfg-logo-file">Logo (archivo)</label>
-                <input id="cfg-logo-file" type="file" accept="image/*" />
-                <label for="cfg-logo-url">Logo (URL alternativa)</label>
-                <input id="cfg-logo-url" type="text" placeholder="LogoDulce.png" />
-                <div class="admin-form-actions">
-                    <button class="btn-secondary" type="button" id="save-config-btn">Guardar configuración</button>
-                    <button class="btn-secondary" type="button" id="reset-logo-btn">Restaurar logo</button>
-                </div>
-            </div>
-        </section>
-
-        <section class="admin-view-section hidden" id="view-stats" data-admin-view-panel>
-            <div class="admin-card">
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <span>Navegación (visitas)</span>
-                        <strong id="stat-visits">0</strong>
-                    </div>
-                    <div class="stat-box">
-                        <span>Pedidos enviados por mensaje</span>
-                        <strong id="stat-orders-sent">0</strong>
-                    </div>
-                    <div class="stat-box">
-                        <span>Producto más seleccionado</span>
-                        <strong id="stat-top-product">—</strong>
-                    </div>
-                </div>
-                <div class="admin-form-actions">
-                    <button class="btn-secondary" type="button" id="reset-stats-btn">Reiniciar estadísticas</button>
-                </div>
-            </div>
-        </section>
-    </section>
 
     <button class="whatsapp-float" type="button" id="floating-whatsapp-btn" aria-label="Consultar por WhatsApp">
         <svg class="whatsapp-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
