@@ -10,26 +10,25 @@
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="nosotros">
-    <!-- Pantalla de carga estilo ilustración inclinada con batidor y gotitas -->
+    <!-- Pantalla de carga (Bowl inclinado con batido circular y gotitas desde la masa) -->
     <div class="loading-overlay" id="loading-overlay" aria-live="polite" aria-busy="true">
         <div class="loading-card">
             <svg class="loading-bowl-svg" viewBox="0 0 180 150" width="175" height="145" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <g transform="rotate(8 72 95)">
+                <g transform="rotate(6 74 96)">
                     <ellipse cx="68" cy="77" rx="50" ry="15" fill="#5e3a25" />
                     <ellipse cx="68" cy="79" rx="46" ry="12.5" fill="#f7ece4" />
 
                     <g class="whisk-arm">
-                        <path d="M126 16 L154 2 C158 0, 162 4, 159 8 L134 26 Z" fill="#7c4d32" />
-                        <circle cx="151.5" cy="9" r="2.6" fill="#faf7f4" />
-                        <g fill="none" stroke="#3b2316" stroke-width="1.45" stroke-linecap="round">
-                            <path d="M128 21 L88 73" />
-                            <path d="M129 22 L95 76" />
-                            <path d="M130 23 L102 79" />
-                            <path d="M127 20 L82 69" />
-                            <path d="M126 19 L76 66" />
-                            <path d="M128 21 Q98 44 85 75" />
-                            <path d="M130 22 Q112 52 99 78" />
-                            <path d="M127 20 Q92 40 78 68" />
+                        <g transform="translate(88 74) rotate(-52)">
+                            <g fill="none" stroke="#3b2316" stroke-width="1.45" stroke-linecap="round">
+                                <path d="M0 0 C14 -12, 34 -12, 54 0" />
+                                <path d="M0 0 C14 12, 34 12, 54 0" />
+                                <path d="M0 0 C14 -7, 34 -7, 54 0" />
+                                <path d="M0 0 C14 7, 34 7, 54 0" />
+                                <path d="M0 0 L54 0" />
+                            </g>
+                            <rect x="52" y="-5.5" width="32" height="11" rx="5.5" fill="#7c4d32" />
+                            <circle cx="77" cy="0" r="2.3" fill="#faf7f4" />
                         </g>
                     </g>
 
@@ -43,9 +42,9 @@
                     <path d="M16 77 C16 91, 120 91, 120 77" fill="none" stroke="#f3dedb" stroke-width="3.2" stroke-linecap="round" />
                     <path d="M28 95 C30 110, 42 120, 56 123" fill="none" stroke="#f3dedb" stroke-width="3" stroke-linecap="round" opacity="0.65" />
 
-                    <ellipse class="batter-drop drop-1" cx="62" cy="48" rx="4.5" ry="6.5" transform="rotate(-12 62 48)" fill="#f7ece4" stroke="#e5c6c2" stroke-width="1" />
-                    <ellipse class="batter-drop drop-2" cx="76" cy="52" rx="3.2" ry="5" transform="rotate(16 76 52)" fill="#f7ece4" stroke="#e5c6c2" stroke-width="1" />
-                    <circle class="batter-drop drop-3" cx="68" cy="60" r="2.2" fill="#f7ece4" stroke="#e5c6c2" stroke-width="0.9" />
+                    <ellipse class="batter-drop drop-1" cx="62" cy="54" rx="4" ry="5.5" transform="rotate(-12 62 54)" fill="#f7ece4" stroke="#e5c6c2" stroke-width="1" />
+                    <ellipse class="batter-drop drop-2" cx="74" cy="56" rx="3" ry="4.5" transform="rotate(14 74 56)" fill="#f7ece4" stroke="#e5c6c2" stroke-width="1" />
+                    <circle class="batter-drop drop-3" cx="68" cy="58" r="2.2" fill="#f7ece4" stroke="#e5c6c2" stroke-width="0.9" />
                 </g>
             </svg>
             <p class="loading-text" id="loading-text">Cargando Nosotros...</p>
@@ -91,7 +90,6 @@
                     <p class="editorial-kicker">Historia &amp; taller</p>
                     <h1 class="editorial-title">Nosotros</h1>
                 </div>
-                <!-- Solo visible para administrador autenticado -->
                 <div class="story-toolbar hidden" id="story-admin-toolbar" hidden>
                     <button class="btn-secondary" type="button" id="story-add-text-btn">+ Párrafo</button>
                     <label class="btn-secondary file-pill-btn">

@@ -49,10 +49,13 @@ input,
 textarea,
 select {
     font: inherit;
+    -webkit-appearance: none;
+    appearance: none;
 }
 
 button {
     cursor: pointer;
+    color: inherit;
 }
 
 img {
@@ -70,17 +73,23 @@ img {
 .qty-remove,
 .qty-btn,
 .mini-btn,
-.section-tool-btn {
+.section-tool-btn,
+.cat-pill,
+.btn-primary,
+.btn-secondary,
+.header-cart-btn,
+.close-drawer-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    text-align: center;
     line-height: 1;
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
 }
 
 /* --------------------------------------------------------------------------
-   Pantalla de carga (Bowl inclinado con masa, batidor y gotitas)
+   Pantalla de carga (Bowl inclinado con batido circular y gotas desde el bowl)
    -------------------------------------------------------------------------- */
 .loading-overlay {
     position: fixed;
@@ -116,26 +125,30 @@ img {
 }
 
 .whisk-arm {
-    transform-origin: 96px 76px;
-    animation: whiskMotion 0.62s ease-in-out infinite alternate;
+    transform-origin: 96px 78px;
+    animation: whiskOrbit 0.95s linear infinite;
 }
 
 .batter-swirl {
     transform-origin: 68px 80px;
-    animation: batterSlosh 0.62s ease-in-out infinite alternate;
+    animation: batterSlosh 0.95s ease-in-out infinite;
 }
 
 .batter-drop {
-    animation: dropPop 0.85s ease-out infinite;
+    animation: dropSplash 0.95s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
     transform-origin: center;
 }
 
+.drop-1 {
+    animation-delay: 0s;
+}
+
 .drop-2 {
-    animation-delay: 0.28s;
+    animation-delay: 0.32s;
 }
 
 .drop-3 {
-    animation-delay: 0.52s;
+    animation-delay: 0.64s;
 }
 
 .loading-text {
@@ -147,34 +160,47 @@ img {
     letter-spacing: 0.02em;
 }
 
-@keyframes whiskMotion {
+@keyframes whiskOrbit {
     0% {
-        transform: rotate(-10deg) translate(-5px, 2px);
+        transform: translate(0px, 0px) rotate(-6deg);
+    }
+    25% {
+        transform: translate(8px, -3px) rotate(4deg);
+    }
+    50% {
+        transform: translate(2px, 4px) rotate(9deg);
+    }
+    75% {
+        transform: translate(-8px, 1px) rotate(-2deg);
     }
     100% {
-        transform: rotate(9deg) translate(4px, -2px);
+        transform: translate(0px, 0px) rotate(-6deg);
     }
 }
 
 @keyframes batterSlosh {
-    0% {
-        transform: translateX(-2px) scaleY(0.97);
+    0%, 100% {
+        transform: translateX(-2px) scaleY(0.98);
     }
-    100% {
-        transform: translateX(2.5px) scaleY(1.04);
+    50% {
+        transform: translateX(3px) scaleY(1.04);
     }
 }
 
-@keyframes dropPop {
+@keyframes dropSplash {
     0% {
-        transform: translate(0, 6px) scale(0.75);
+        transform: translate(0, 26px) scale(0.45);
         opacity: 0;
     }
-    35% {
+    20% {
         opacity: 1;
     }
+    60% {
+        transform: translate(-6px, -6px) scale(1);
+        opacity: 0.95;
+    }
     100% {
-        transform: translate(-4px, -14px) scale(1.08);
+        transform: translate(-10px, 12px) scale(0.35);
         opacity: 0;
     }
 }
@@ -1050,7 +1076,7 @@ body.is-editing-layout .custom-block-section {
     border: none;
     border-radius: 50%;
     background: rgba(255, 255, 255, 0.92);
-    color: var(--text);
+    color: var(--brown);
     font-size: 1.15rem;
     transition: background-color 0.18s ease;
 }
@@ -1701,24 +1727,33 @@ body.is-editing-layout .custom-block-section {
 }
 
 .qty-btn {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border: 1px solid var(--border);
     background: var(--bg);
-    border-radius: 6px;
+    color: var(--brown);
+    font-size: 1.05rem;
+    font-weight: 600;
+    border-radius: 8px;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
-.qty-btn:hover { background: var(--header-bg); }
+.qty-btn:hover,
+.qty-btn:active {
+    background: var(--header-bg);
+    color: var(--brown-text-hover);
+    border-color: var(--brown);
+}
 
 .qty-remove {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border: none;
     background: transparent;
-    color: var(--muted);
-    font-size: 1.1rem;
+    color: var(--brown-text-hover);
+    font-size: 1.2rem;
 }
 
 .cart-total {
@@ -2208,4 +2243,3 @@ body.is-editing-layout .custom-block-section {
 
     .whatsapp-float span { display: none; }
 }
-```[cite: 28]
