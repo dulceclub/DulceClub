@@ -701,6 +701,22 @@ body.is-editing-layout .custom-block-section {
     max-height: none;
 }
 
+/* Imagen flotante pura: sin recuadro blanco, sin borde, sin padding ni sombra */
+.custom-block-section.block-type-image .custom-block-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.custom-block-section.block-type-image .custom-block-img-wrap {
+    background: transparent !important;
+}
+
+.custom-block-section.block-type-image.block-shape-circle .custom-block-card {
+    padding: 0 !important;
+}
+
 /* --------------------------------------------------------------------------
    Carrusel de banners
    -------------------------------------------------------------------------- */
@@ -1218,6 +1234,13 @@ body.is-editing-layout .custom-block-section {
     background: var(--bg);
     border: 1px solid transparent;
     transition: opacity 0.2s ease, outline-color 0.2s ease;
+}
+
+/* En Nosotros, las imágenes también son 100% transparentes */
+.free-item:has(.free-item-img) {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
 }
 
 .free-item.is-selected {
