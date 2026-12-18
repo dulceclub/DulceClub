@@ -909,7 +909,6 @@ function initTreatRain() {
     if (container) container.innerHTML = "";
 }
 
-/* Asegura que nosotros.html tenga botón de carrito funcional sin tocar su estructura visual */
 function ensureNosotrosCartButton() {
     if (activeCanvasPage !== "nosotros") return;
     const header = document.querySelector("header.topbar");
@@ -2202,6 +2201,8 @@ function setLiveEditorMode(active) {
     if (isLiveEditorActive) {
         document.getElementById("admin-panel")?.classList.add("hidden");
         document.getElementById("storefront-view")?.classList.remove("hidden");
+        const mainEl = document.querySelector("main.about-page-main");
+        if (mainEl) mainEl.classList.remove("hidden");
     }
     positionAdminMenuButtonTopLeft();
     applyLayoutToStorefront();
@@ -2223,6 +2224,12 @@ function showAdminView() {
     renderStatsView();
     switchAdminView("view-config", "1. Información General");
     window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function closeDrawerNav() {
+    document.getElementById("drawer-nav")?.classList.add("hidden");
+    document.getElementById("nav-backdrop")?.classList.add("hidden");
+    document.getElementById("menu-toggle-btn")?.setAttribute("aria-expanded", "false");
 }
 
 /* Eventos */
@@ -2332,7 +2339,6 @@ sectionsContainer?.addEventListener("change", (e) => {
     }
 });
 
-// Botón manual "Guardar lienzo"
 document.getElementById("save-canvas-btn")?.addEventListener("click", async () => {
     const btn = document.getElementById("save-canvas-btn");
     if (btn) {
@@ -2363,18 +2369,16 @@ document.getElementById("menu-toggle-btn")?.addEventListener("click", () => {
     backdrop?.classList.toggle("hidden", isHidden);
     document.getElementById("menu-toggle-btn")?.setAttribute("aria-expanded", String(!isHidden));
 });
-document.getElementById("close-nav-btn")?.addEventListener("click", () => {
-    document.getElementById("drawer-nav")?.classList.add("hidden");
-    document.getElementById("nav-backdrop")?.classList.add("hidden");
-});
-document.getElementById("nav-backdrop")?.addEventListener("click", () => {
-    document.getElementById("drawer-nav")?.classList.add("hidden");
-    document.getElementById("nav-backdrop")?.classList.add("hidden");
-});
+document.getElementById("close-nav-btn")?.addEventListener("click", closeDrawerNav);
+document.getElementById("nav-backdrop")?.addEventListener("click", closeDrawerNav);
 document.getElementById("drawer-nav")?.addEventListener("click", (e) => {
+    if (e.target.closest("#drawer-admin-btn")) {
+        closeDrawerNav();
+        requireAdminAuth(showAdminView);
+        return;
+    }
     if (!e.target.closest("[data-nav-target]")) return;
-    document.getElementById("drawer-nav")?.classList.add("hidden");
-    document.getElementById("nav-backdrop")?.classList.add("hidden");
+    closeDrawerNav();
 });
 
 const bannerCarouselEl = document.getElementById("banner-carousel-display");
@@ -2937,13 +2941,18 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
         closeCakeBuilder();
         setAdminSidebarOpen(false);
+        closeDrawerNav();
         document.getElementById("cart-drawer")?.classList.add("hidden");
         document.getElementById("cart-backdrop")?.classList.add("hidden");
-        document.getElementById("drawer-nav")?.classList.add("hidden");
-        document.getElementById("nav-backdrop")?.classList.add("hidden");
     }
-    if (e.altKey && e.key.toLowerCase() === "a") requireAdminAuth(showAdminView);
-    if (e.altKey && e.key.toLowerCase() === "e") requireAdminAuth(() => setLiveEditorMode(!isLiveEditorActive));
+    if (e.altKey && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        requireAdminAuth(showAdminView);
+    }
+    if (e.altKey && e.key.toLowerCase() === "e") {
+        e.preventDefault();
+        requireAdminAuth(() => setLiveEditorMode(!isLiveEditorActive));
+    }
 });
 
 document.getElementById("brand-logo")?.addEventListener("click", () => {
