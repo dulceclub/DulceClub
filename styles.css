@@ -72,6 +72,70 @@ button {
 }
 
 /* --------------------------------------------------------------------------
+   Pantalla de carga (Loading Overlay)
+   -------------------------------------------------------------------------- */
+.loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(250, 247, 244, 0.92);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.loading-overlay.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.loading-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1.5rem 2rem;
+    text-align: center;
+}
+
+.loading-logo {
+    max-width: 160px;
+    max-height: 68px;
+    object-fit: contain;
+    animation: gentlePulse 1.6s ease-in-out infinite;
+}
+
+.loading-spinner {
+    width: 30px;
+    height: 30px;
+    border: 2.5px solid rgba(124, 77, 50, 0.18);
+    border-top-color: var(--brown);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+.loading-text {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.2rem;
+    color: var(--brown);
+    letter-spacing: 0.02em;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes gentlePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.72; transform: scale(0.97); }
+}
+
+/* --------------------------------------------------------------------------
    Cinta editorial superior
    -------------------------------------------------------------------------- */
 .editorial-ribbon {
@@ -367,7 +431,7 @@ button {
 }
 
 /* --------------------------------------------------------------------------
-   Contenedor principal de secciones (base para los bloques libres)
+   Contenedor principal de secciones
    -------------------------------------------------------------------------- */
 .storefront-sections {
     position: relative;
@@ -382,7 +446,6 @@ button {
     padding: 0 1rem 3rem;
 }
 
-/* Secciones normales del sitio (capa 5 para que "Al fondo" quede atrás y "Al frente" encima) */
 .storefront-sections > [data-section-id]:not(.custom-block-section) {
     position: relative;
     z-index: 5;
@@ -407,7 +470,6 @@ body.is-editing-layout .storefront-sections > [data-section-id].drag-over {
     background: rgba(243, 222, 219, 0.28);
 }
 
-/* Barra de opciones SIEMPRE ARRIBA del objeto */
 .section-editor-toolbar {
     position: relative;
     z-index: 25;
@@ -486,20 +548,9 @@ body.is-editing-layout .storefront-sections > [data-section-id].drag-over {
     font-size: 0.72rem;
 }
 
-.spacing-sm {
-    padding-top: 0.85rem;
-    padding-bottom: 0.85rem;
-}
-
-.spacing-md {
-    padding-top: 1.65rem;
-    padding-bottom: 1.65rem;
-}
-
-.spacing-lg {
-    padding-top: 2.85rem;
-    padding-bottom: 2.85rem;
-}
+.spacing-sm { padding-top: 0.85rem; padding-bottom: 0.85rem; }
+.spacing-md { padding-top: 1.65rem; padding-bottom: 1.65rem; }
+.spacing-lg { padding-top: 2.85rem; padding-bottom: 2.85rem; }
 
 .banner-carousel-section,
 .container,
@@ -514,8 +565,7 @@ body.is-editing-layout .storefront-sections > [data-section-id].drag-over {
 }
 
 /* --------------------------------------------------------------------------
-   Espacio en blanco 100% transparente en el flujo de la página
-   (moldeable horizontal y verticalmente)
+   Espacio en blanco y recuadros flotantes
    -------------------------------------------------------------------------- */
 .spacer-section-item {
     position: relative;
@@ -568,7 +618,6 @@ body.is-editing-layout .spacer-card {
     padding: 0.5rem;
 }
 
-/* Recuadros FLOTANTES LIBRES (nacen al final y se mueven a cualquier parte) */
 .custom-block-section {
     position: absolute;
     margin: 0;
@@ -654,35 +703,16 @@ body.is-editing-layout .custom-block-section {
     touch-action: none;
 }
 
-/* Tamaños preset para recuadros */
-.custom-block-section.block-size-sm .custom-block-card {
-    width: 280px;
-}
+.custom-block-section.block-size-sm .custom-block-card { width: 280px; }
+.custom-block-section.block-size-md .custom-block-card { width: 480px; }
+.custom-block-section.block-size-full .custom-block-card { width: min(1040px, calc(100vw - 48px)); }
 
-.custom-block-section.block-size-md .custom-block-card {
-    width: 480px;
-}
-
-.custom-block-section.block-size-full .custom-block-card {
-    width: min(1040px, calc(100vw - 48px));
-}
-
-/* Formas predeterminadas */
 .custom-block-section.block-shape-rect .custom-block-card,
-.custom-block-section.block-shape-rect .custom-block-img-wrap {
-    border-radius: 6px;
-}
-
+.custom-block-section.block-shape-rect .custom-block-img-wrap { border-radius: 6px; }
 .custom-block-section.block-shape-rounded .custom-block-card,
-.custom-block-section.block-shape-rounded .custom-block-img-wrap {
-    border-radius: 26px;
-}
-
+.custom-block-section.block-shape-rounded .custom-block-img-wrap { border-radius: 26px; }
 .custom-block-section.block-shape-arch .custom-block-card,
-.custom-block-section.block-shape-arch .custom-block-img-wrap {
-    border-radius: 999px 999px 18px 18px;
-}
-
+.custom-block-section.block-shape-arch .custom-block-img-wrap { border-radius: 999px 999px 18px 18px; }
 .custom-block-section.block-shape-circle .custom-block-card {
     border-radius: 50%;
     aspect-ratio: 1 / 1;
@@ -692,33 +722,20 @@ body.is-editing-layout .custom-block-section {
     text-align: center;
     padding: 2rem;
 }
+.custom-block-section.block-shape-circle .custom-block-img-wrap { border-radius: 50%; }
+.custom-block-section.block-shape-circle .custom-block-img { max-height: none; }
 
-.custom-block-section.block-shape-circle .custom-block-img-wrap {
-    border-radius: 50%;
-}
-
-.custom-block-section.block-shape-circle .custom-block-img {
-    max-height: none;
-}
-
-/* Imagen flotante pura: sin recuadro blanco, sin borde, sin padding ni sombra */
 .custom-block-section.block-type-image .custom-block-card {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
 }
-
-.custom-block-section.block-type-image .custom-block-img-wrap {
-    background: transparent !important;
-}
-
-.custom-block-section.block-type-image.block-shape-circle .custom-block-card {
-    padding: 0 !important;
-}
+.custom-block-section.block-type-image .custom-block-img-wrap { background: transparent !important; }
+.custom-block-section.block-type-image.block-shape-circle .custom-block-card { padding: 0 !important; }
 
 /* --------------------------------------------------------------------------
-   Carrusel de banners
+   Carrusel de banners (con soporte swipe táctil)
    -------------------------------------------------------------------------- */
 .banner-carousel-box {
     position: relative;
@@ -727,6 +744,7 @@ body.is-editing-layout .custom-block-section {
     border-radius: 18px;
     box-shadow: var(--card-shadow);
     overflow: hidden;
+    touch-action: pan-y;
 }
 
 .banner-carousel-track {
@@ -756,6 +774,8 @@ body.is-editing-layout .custom-block-section {
     object-fit: cover;
     opacity: 0.44;
     display: block;
+    user-select: none;
+    pointer-events: none;
 }
 
 .banner-slide-content {
@@ -774,9 +794,7 @@ body.is-editing-layout .custom-block-section {
     line-height: 1.06;
 }
 
-.banner-slide.has-image .banner-slide-content h2 {
-    color: #ffffff;
-}
+.banner-slide.has-image .banner-slide-content h2 { color: #ffffff; }
 
 .banner-slide-content p {
     margin: 0;
@@ -786,9 +804,7 @@ body.is-editing-layout .custom-block-section {
     white-space: pre-line;
 }
 
-.banner-slide.has-image .banner-slide-content p {
-    color: #f7efec;
-}
+.banner-slide.has-image .banner-slide-content p { color: #f7efec; }
 
 .banner-nav-btn {
     position: absolute;
@@ -807,10 +823,7 @@ body.is-editing-layout .custom-block-section {
     transition: background-color 0.18s ease;
 }
 
-.banner-nav-btn:hover {
-    background: var(--header-bg);
-}
-
+.banner-nav-btn:hover { background: var(--header-bg); }
 .banner-nav-btn.prev { left: 14px; }
 .banner-nav-btn.next { right: 14px; }
 
@@ -917,17 +930,22 @@ body.is-editing-layout .custom-block-section {
     transform: translateY(-2px);
 }
 
+.prod-tags-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
+}
+
 .prod-cat-tag {
-    align-self: flex-start;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--brown);
     background: var(--header-bg);
-    padding: 0.22rem 0.65rem;
+    padding: 0.22rem 0.62rem;
     border-radius: 999px;
-    margin-bottom: 0.5rem;
 }
 
 .carousel {
@@ -938,6 +956,7 @@ body.is-editing-layout .custom-block-section {
     overflow: hidden;
     background: #f5efe9;
     margin-bottom: 0.8rem;
+    touch-action: pan-y;
 }
 
 .carousel-track {
@@ -957,6 +976,8 @@ body.is-editing-layout .custom-block-section {
     height: 100%;
     object-fit: cover;
     display: block;
+    user-select: none;
+    pointer-events: none;
 }
 
 .carousel-btn {
@@ -1024,6 +1045,191 @@ body.is-editing-layout .custom-block-section {
     font-size: 1.02rem;
     margin-bottom: 0.55rem;
     display: block;
+}
+
+/* --------------------------------------------------------------------------
+   Modal Personalizador de Tortas
+   -------------------------------------------------------------------------- */
+.cake-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(34, 31, 29, 0.48);
+    backdrop-filter: blur(3px);
+}
+
+.cake-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 90;
+    width: min(640px, calc(100vw - 24px));
+    max-height: calc(100vh - 36px);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(34, 31, 29, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.cake-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.15rem 1.35rem;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--header-border);
+}
+
+.cake-modal-header h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.85rem;
+    font-weight: 500;
+    color: var(--brown);
+}
+
+.cake-modal-body {
+    padding: 1.25rem 1.35rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+}
+
+.cake-base-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+}
+
+.cake-base-summary small {
+    display: block;
+    color: var(--muted);
+    margin-top: 0.18rem;
+}
+
+.cake-base-price {
+    font-weight: 700;
+    color: var(--brown);
+    white-space: nowrap;
+}
+
+.cake-section h3 {
+    margin: 0 0 0.2rem;
+    font-family: var(--font-serif);
+    font-size: 1.4rem;
+    color: var(--brown);
+}
+
+.cake-help {
+    margin: 0 0 0.65rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.cake-tier-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.55rem 0.85rem;
+}
+
+.cake-tier-control span {
+    font-weight: 700;
+    font-size: 1.05rem;
+    min-width: 1.2rem;
+    text-align: center;
+}
+
+.cake-tier-control small {
+    color: var(--muted);
+}
+
+.cake-options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 0.6rem;
+}
+
+.cake-option-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.cake-option-card:has(input:checked) {
+    border-color: var(--brown);
+    background: #fcf1ef;
+}
+
+.cake-option-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.cake-option-left input {
+    accent-color: var(--brown);
+    width: 16px;
+    height: 16px;
+}
+
+.cake-option-price {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--brown);
+    white-space: nowrap;
+}
+
+.cake-modal-footer {
+    padding: 1rem 1.35rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.9rem;
+}
+
+.cake-total-box span {
+    display: block;
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+}
+
+.cake-total-box strong {
+    font-size: 1.45rem;
+    color: var(--brown);
+}
+
+.cake-add-btn {
+    width: auto;
+    min-width: 210px;
+    margin-top: 0;
 }
 
 /* --------------------------------------------------------------------------
@@ -1167,9 +1373,7 @@ body.is-editing-layout .custom-block-section {
     opacity: 0.85;
 }
 
-.contact-link-left strong {
-    font-size: 0.98rem;
-}
+.contact-link-left strong { font-size: 0.98rem; }
 
 .contact-icon {
     width: 36px;
@@ -1236,7 +1440,6 @@ body.is-editing-layout .custom-block-section {
     transition: opacity 0.2s ease, outline-color 0.2s ease;
 }
 
-/* En Nosotros, las imágenes también son 100% transparentes */
 .free-item:has(.free-item-img) {
     background: transparent !important;
     border: none !important;
@@ -1421,6 +1624,13 @@ body.is-editing-layout .custom-block-section {
     font-size: 0.92rem;
 }
 
+.cart-item-details {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 0.18rem;
+}
+
 .qty-controls {
     display: flex;
     align-items: center;
@@ -1467,7 +1677,9 @@ body.is-editing-layout .custom-block-section {
 }
 
 .customer-form input,
-.admin-card input,
+.admin-card input[type="text"],
+.admin-card input[type="number"],
+.admin-card input[type="file"],
 .admin-card textarea,
 .admin-card select {
     width: 100%;
@@ -1476,6 +1688,91 @@ body.is-editing-layout .custom-block-section {
     border-radius: 8px;
     font-size: 0.95rem;
     background: #ffffff;
+}
+
+.multi-check-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.4rem;
+}
+
+.multi-check-chip {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 !important;
+    padding: 0.38rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--brown) !important;
+    font-size: 0.82rem !important;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.multi-check-chip input {
+    accent-color: var(--brown);
+    margin: 0;
+}
+
+.multi-check-chip:has(input:checked) {
+    background: var(--header-bg);
+    border-color: var(--brown);
+}
+
+.admin-toggle-box {
+    margin: 0.75rem 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.checkbox-inline {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.25rem 0 !important;
+    color: var(--text) !important;
+    font-size: 0.88rem !important;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.checkbox-inline input {
+    accent-color: var(--brown);
+    width: 16px;
+    height: 16px;
+}
+
+.prod-cake-toggles {
+    margin-top: 0.55rem;
+    padding-left: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.cake-admin-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.cake-admin-box {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    background: var(--bg);
+}
+
+.cake-admin-box h3 {
+    margin: 0 0 0.5rem;
+    font-family: var(--font-serif);
+    font-size: 1.35rem;
+    color: var(--brown);
 }
 
 .btn-primary {
@@ -1756,9 +2053,7 @@ body.is-editing-layout .custom-block-section {
     transform: translateY(-2px);
 }
 
-.whatsapp-icon {
-    flex-shrink: 0;
-}
+.whatsapp-icon { flex-shrink: 0; }
 
 .hidden {
     display: none !important;
@@ -1769,7 +2064,8 @@ body.is-editing-layout .custom-block-section {
    -------------------------------------------------------------------------- */
 @media (max-width: 900px) {
     .contact-header-grid,
-    .contact-links-grid {
+    .contact-links-grid,
+    .cake-admin-grid {
         grid-template-columns: 1fr;
     }
 }

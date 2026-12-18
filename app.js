@@ -4,7 +4,8 @@ const sb = window.supabase
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
     : null;
 
-const CART_STORAGE_KEY = "dulce_club_cart_v1";
+const CART_STORAGE_KEY = "dulce_club_cart_v2";
+const EXTRAS_STORAGE_KEY = "dulce_club_extras_v1";
 const DEFAULT_LOGO = "LogoDulce.png";
 const DEFAULT_WHATSAPP = "5493454961661";
 const DEFAULT_INSTAGRAM = "https://www.instagram.com/dulce_club_/";
@@ -13,6 +14,21 @@ const DEFAULT_RIBBON = "Pedidos con anticipación · Retiro y entregas coordinad
 const MAX_IMAGE_DIMENSION = 1000;
 const IMAGE_JPEG_QUALITY = 0.78;
 const LONG_PRESS_MS = 650;
+
+const DEFAULT_CAKE_OPTIONS = {
+    maxTiers: 4,
+    extraTierPrice: 3000,
+    fillings: [
+        { id: "fill-ddl", name: "Dulce de leche", price: 0 },
+        { id: "fill-choc", name: "Ganache de chocolate", price: 2500 },
+        { id: "fill-frut", name: "Crema con frutillas", price: 3000 }
+    ],
+    toppers: [
+        { id: "top-perlas", name: "Perlas comestibles", price: 1500 },
+        { id: "top-mariposas", name: "Mariposas doradas", price: 3500 },
+        { id: "top-frase", name: "Topper con frase personalizada", price: 4000 }
+    ]
+};
 
 const DEFAULT_LAYOUT = {
     catalogCols: "auto",
@@ -48,6 +64,7 @@ const defaultState = {
         instagram: DEFAULT_INSTAGRAM,
         logo: DEFAULT_LOGO
     },
+    cakeOptions: structuredClone(DEFAULT_CAKE_OPTIONS),
     layout: structuredClone(DEFAULT_LAYOUT),
     customBlocks: [],
     pageCanvases: structuredClone(DEFAULT_PAGE_CANVASES),
@@ -67,9 +84,9 @@ const defaultState = {
     ],
     categories: ["Dulce", "Salados", "Temáticos", "Cumpleaños", "Tortas", "Porciones"],
     products: [
-        { id: 1, category: "Porciones", name: "Budín de chocolate", price: 6500, desc: "Húmedo, con chips de chocolate", images: [] },
-        { id: 2, category: "Salados", name: "Medialunas x6", price: 4800, desc: "Recién horneadas con almíbar", images: [] },
-        { id: 3, category: "Dulce", name: "Alfajores de maicena x6", price: 5200, desc: "Rellenos con dulce de leche y coco", images: [] }
+        { id: 1, category: "Porciones", categories: ["Porciones", "Dulce"], name: "Budín de chocolate", price: 6500, desc: "Húmedo, con chips de chocolate", images: [], isCustomizable: false, cakeConfig: { allowTiers: true, allowFillings: true, allowToppers: true } },
+        { id: 2, category: "Salados", categories: ["Salados"], name: "Medialunas x6", price: 4800, desc: "Recién horneadas con almíbar", images: [], isCustomizable: false, cakeConfig: { allowTiers: true, allowFillings: true, allowToppers: true } },
+        { id: 3, category: "Dulce", categories: ["Dulce"], name: "Alfajores de maicena x6", price: 5200, desc: "Rellenos con dulce de leche y coco", images: [], isCustomizable: false, cakeConfig: { allowTiers: true, allowFillings: true, allowToppers: true } }
     ],
     cart: loadCartFromStorage()
 };
@@ -92,13 +109,46 @@ let selectedStoryItemId = null;
 let syncTimer = null;
 const carouselIndices = {};
 
+// Estado temporal del modal de "Hacé tu propia torta"
+let activeCakeProductId = null;
+let cakeBuilderTiers = 1;
+let cakeBuilderFillings = new Set();
+let cakeBuilderToppers = new Set();
+
+/* --------------------------------------------------------------------------
+   Pantalla de carga (Loading Overlay)
+   -------------------------------------------------------------------------- */
+function showLoading(message = "Cargando...") {
+    const el = document.getElementById("loading-overlay");
+    const txt = document.getElementById("loading-text");
+    if (txt) txt.textContent = message;
+    el?.classList.remove("is-hidden");
+}
+
+function hideLoading(delayMs = 140) {
+    const el = document.getElementById("loading-overlay");
+    if (!el) return;
+    setTimeout(() => {
+        el.classList.add("is-hidden");
+    }, delayMs);
+}
+
+/* --------------------------------------------------------------------------
+   Utilidades de almacenamiento local (Carrito + Respaldo de opciones nuevas)
+   -------------------------------------------------------------------------- */
 function loadCartFromStorage() {
     try {
         const raw = localStorage.getItem(CART_STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        return parsed && typeof parsed === "object" ? parsed : {};
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === "object") {
+            return Object.entries(parsed)
+                .filter(([, q]) => q > 0)
+                .map(([id, qty]) => ({ key: String(id), productId: id, qty: Number(qty), custom: null }));
+        }
+        return [];
     } catch {
-        return {};
+        return [];
     }
 }
 
@@ -106,8 +156,43 @@ function saveCartToStorage() {
     try {
         localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.cart));
     } catch {
-        // Ignorar si el almacenamiento local no está disponible
+        // Ignorar si localStorage no está disponible
     }
+}
+
+function loadExtrasFallback() {
+    try {
+        const raw = localStorage.getItem(EXTRAS_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveExtrasFallback() {
+    try {
+        const byProduct = {};
+        state.products.forEach((p) => {
+            byProduct[String(p.id)] = {
+                categories: getProductCategories(p),
+                isCustomizable: Boolean(p.isCustomizable),
+                cakeConfig: p.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true }
+            };
+        });
+        localStorage.setItem(EXTRAS_STORAGE_KEY, JSON.stringify({
+            cakeOptions: state.cakeOptions,
+            byProduct
+        }));
+    } catch {
+        // Ignorar
+    }
+}
+
+function getProductCategories(prod) {
+    if (Array.isArray(prod?.categories) && prod.categories.length) {
+        return prod.categories.filter(Boolean);
+    }
+    return prod?.category ? [prod.category] : [];
 }
 
 function normalizeLayout(rawLayout) {
@@ -157,8 +242,32 @@ function normalizeLayout(rawLayout) {
     return { catalogCols: cols, sections: ordered };
 }
 
+function updateNosotrosAdminVisibility() {
+    const toolbar = document.getElementById("story-admin-toolbar");
+    if (!toolbar) return;
+    if (isAdminAuthenticated) {
+        toolbar.hidden = false;
+        toolbar.classList.remove("hidden");
+    } else {
+        toolbar.hidden = true;
+        toolbar.classList.add("hidden");
+    }
+}
+
 async function loadStateFromSupabase() {
-    if (!sb) return;
+    const fallback = loadExtrasFallback();
+    if (fallback.cakeOptions) {
+        state.cakeOptions = {
+            ...structuredClone(DEFAULT_CAKE_OPTIONS),
+            ...fallback.cakeOptions
+        };
+    }
+
+    if (!sb) {
+        updateNosotrosAdminVisibility();
+        return;
+    }
+
     try {
         const [
             cfgRes,
@@ -180,20 +289,24 @@ async function loadStateFromSupabase() {
             sb.auth.getSession()
         ]);
 
-        if (sessionRes?.data?.session) {
-            isAdminAuthenticated = true;
-            document.getElementById("story-admin-toolbar")?.classList.remove("hidden");
-        }
+        isAdminAuthenticated = Boolean(sessionRes?.data?.session);
+        updateNosotrosAdminVisibility();
 
         if (cfgRes?.data) {
             state.config = {
-                brandName: cfgRes.data.brand_name || DEFAULT_LOGO,
+                brandName: cfgRes.data.brand_name || "Dulce Club",
                 ribbonText: cfgRes.data.ribbon_text ?? DEFAULT_RIBBON,
                 whatsapp: cfgRes.data.whatsapp || DEFAULT_WHATSAPP,
                 instagram: cfgRes.data.instagram || DEFAULT_INSTAGRAM,
                 logo: cfgRes.data.logo || DEFAULT_LOGO
             };
             state.layout.catalogCols = cfgRes.data.catalog_cols || "auto";
+            if (cfgRes.data.cake_options && Object.keys(cfgRes.data.cake_options).length) {
+                state.cakeOptions = {
+                    ...structuredClone(DEFAULT_CAKE_OPTIONS),
+                    ...cfgRes.data.cake_options
+                };
+            }
         }
 
         const catNameById = new Map();
@@ -207,14 +320,26 @@ async function loadStateFromSupabase() {
         }
 
         if (Array.isArray(prodRes?.data)) {
-            state.products = prodRes.data.map((p) => ({
-                id: p.id,
-                category: catNameById.get(p.category_id) || state.categories[0] || "Dulce",
-                name: p.name || "",
-                price: Number(p.price) || 0,
-                desc: p.description || "",
-                images: Array.isArray(p.images) ? p.images : []
-            }));
+            state.products = prodRes.data.map((p) => {
+                const fbProd = fallback.byProduct?.[String(p.id)];
+                const baseCat = catNameById.get(p.category_id) || state.categories[0] || "Dulce";
+                const multiCats = Array.isArray(p.categories) && p.categories.length
+                    ? p.categories
+                    : (Array.isArray(fbProd?.categories) && fbProd.categories.length ? fbProd.categories : [baseCat]);
+                return {
+                    id: p.id,
+                    category: baseCat,
+                    categories: multiCats,
+                    name: p.name || "",
+                    price: Number(p.price) || 0,
+                    desc: p.description || "",
+                    images: Array.isArray(p.images) ? p.images : [],
+                    isCustomizable: typeof p.is_customizable === "boolean" ? p.is_customizable : Boolean(fbProd?.isCustomizable),
+                    cakeConfig: (p.cake_config && Object.keys(p.cake_config).length)
+                        ? p.cake_config
+                        : (fbProd?.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true })
+                };
+            });
         }
 
         if (Array.isArray(banRes?.data)) {
@@ -289,10 +414,12 @@ async function loadStateFromSupabase() {
 }
 
 async function syncAllToSupabase() {
+    saveExtrasFallback();
     if (!sb || !isAdminAuthenticated) return false;
+    showLoading("Guardando cambios...");
     try {
         // 1. Configuración general
-        const { error: cfgErr } = await sb.from("site_config").upsert({
+        const cfgPayload = {
             id: 1,
             brand_name: state.config.brandName,
             ribbon_text: state.config.ribbonText ?? "",
@@ -300,13 +427,18 @@ async function syncAllToSupabase() {
             instagram: state.config.instagram,
             logo: state.config.logo,
             catalog_cols: state.layout.catalogCols || "auto",
+            cake_options: state.cakeOptions,
             updated_at: new Date().toISOString()
-        });
+        };
+        let { error: cfgErr } = await sb.from("site_config").upsert(cfgPayload);
+        if (cfgErr && String(cfgErr.message || "").includes("cake_options")) {
+            delete cfgPayload.cake_options;
+            ({ error: cfgErr } = await sb.from("site_config").upsert(cfgPayload));
+        }
         if (cfgErr) throw cfgErr;
 
         // 2. Categorías
         const { data: existingCats } = await sb.from("categories").select("id,name");
-        const existingCatNames = new Set((existingCats || []).map((c) => c.name));
         const currentCatNames = new Set(state.categories);
 
         const catUpserts = state.categories.map((name, idx) => ({
@@ -329,20 +461,40 @@ async function syncAllToSupabase() {
         const { data: existingProds } = await sb.from("products").select("id");
         const keepProdIds = new Set();
         for (const p of state.products) {
-            const payload = {
-                category_id: categoryIdByName.get(p.category) || null,
+            const cats = getProductCategories(p);
+            const mainCat = cats[0] || p.category || state.categories[0];
+            const fullPayload = {
+                category_id: categoryIdByName.get(mainCat) || null,
                 name: p.name,
                 price: Number(p.price) || 0,
                 description: p.desc || "",
                 images: Array.isArray(p.images) ? p.images : [],
+                categories: cats,
+                is_customizable: Boolean(p.isCustomizable),
+                cake_config: p.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true },
                 updated_at: new Date().toISOString()
             };
+            const basePayload = {
+                category_id: fullPayload.category_id,
+                name: fullPayload.name,
+                price: fullPayload.price,
+                description: fullPayload.description,
+                images: fullPayload.images,
+                updated_at: fullPayload.updated_at
+            };
+
             if (typeof p.id === "number" && p.id < 1000000000000) {
-                const { error } = await sb.from("products").upsert({ id: p.id, ...payload });
+                let { error } = await sb.from("products").upsert({ id: p.id, ...fullPayload });
+                if (error && (String(error.message).includes("categories") || String(error.message).includes("is_customizable") || String(error.message).includes("cake_config"))) {
+                    ({ error } = await sb.from("products").upsert({ id: p.id, ...basePayload }));
+                }
                 if (error) throw error;
                 keepProdIds.add(p.id);
             } else {
-                const { data: inserted, error } = await sb.from("products").insert(payload).select("id").single();
+                let { data: inserted, error } = await sb.from("products").insert(fullPayload).select("id").single();
+                if (error && (String(error.message).includes("categories") || String(error.message).includes("is_customizable") || String(error.message).includes("cake_config"))) {
+                    ({ data: inserted, error } = await sb.from("products").insert(basePayload).select("id").single());
+                }
                 if (error) throw error;
                 p.id = inserted.id;
                 keepProdIds.add(inserted.id);
@@ -353,6 +505,7 @@ async function syncAllToSupabase() {
                 await sb.from("products").delete().eq("id", old.id);
             }
         }
+        saveExtrasFallback();
 
         // 4. Banners
         const { data: existingBanners } = await sb.from("banners").select("id");
@@ -468,11 +621,14 @@ async function syncAllToSupabase() {
         console.error("Error guardando en Supabase:", err);
         alert("No se pudo guardar en Supabase. Revisá que tu sesión esté activa.");
         return false;
+    } finally {
+        hideLoading(120);
     }
 }
 
 function saveState() {
     saveCartToStorage();
+    saveExtrasFallback();
     if (!isAdminAuthenticated || !sb) return true;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
@@ -510,6 +666,36 @@ function getInstagramUrl(raw) {
 function getInstagramHandle(url) {
     const last = url.replace(/\/+$/, "").split("/").pop() || "dulce_club_";
     return last.startsWith("@") ? last : `@${last}`;
+}
+
+/* --------------------------------------------------------------------------
+   Soporte táctil SWIPE para carruseles (banners y productos)
+   -------------------------------------------------------------------------- */
+function attachSwipeListener(element, onPrev, onNext) {
+    if (!element) return;
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+
+    element.addEventListener("touchstart", (e) => {
+        if (e.target.closest("button")) return;
+        const t = e.touches[0];
+        startX = t.clientX;
+        startY = t.clientY;
+        tracking = true;
+    }, { passive: true });
+
+    element.addEventListener("touchend", (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - startX;
+        const dy = t.clientY - startY;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+            if (dx < 0) onNext();
+            else onPrev();
+        }
+    }, { passive: true });
 }
 
 function attachLongPressDelete(element, onConfirmDelete) {
@@ -655,34 +841,43 @@ function setActiveBannerSlide(nextIndex) {
 
 function renderCategories() {
     const bar = document.getElementById("category-bar");
-    const select = document.getElementById("prod-category");
+    const checkBoxWrap = document.getElementById("prod-categories-checkboxes");
     const adminList = document.getElementById("admin-categories");
-    if (!bar || !select || !adminList) return;
 
     if (activeCategory !== "Todos" && !state.categories.includes(activeCategory)) activeCategory = "Todos";
 
-    bar.innerHTML = ["Todos", ...state.categories].map((cat) => `
-        <button type="button" class="cat-pill ${activeCategory === cat ? "active" : ""}" data-cat-filter="${escapeAttr(cat)}">
-            ${escapeHtml(cat)}
-        </button>
-    `).join("");
+    if (bar) {
+        bar.innerHTML = ["Todos", ...state.categories].map((cat) => `
+            <button type="button" class="cat-pill ${activeCategory === cat ? "active" : ""}" data-cat-filter="${escapeAttr(cat)}">
+                ${escapeHtml(cat)}
+            </button>
+        `).join("");
+    }
 
-    const currentCat = select.value;
-    select.innerHTML = state.categories.map((cat) => `
-        <option value="${escapeAttr(cat)}">${escapeHtml(cat)}</option>
-    `).join("");
-    if (state.categories.includes(currentCat)) select.value = currentCat;
+    if (checkBoxWrap) {
+        const previouslyChecked = new Set(
+            Array.from(checkBoxWrap.querySelectorAll("input:checked")).map((i) => i.value)
+        );
+        checkBoxWrap.innerHTML = state.categories.map((cat) => `
+            <label class="multi-check-chip">
+                <input type="checkbox" value="${escapeAttr(cat)}" ${previouslyChecked.has(cat) ? "checked" : ""} />
+                <span>${escapeHtml(cat)}</span>
+            </label>
+        `).join("");
+    }
 
-    adminList.innerHTML = state.categories.map((cat, idx) => `
-        <div class="cat-manage-row">
-            <strong>${escapeHtml(cat)}</strong>
-            <div class="cat-manage-actions">
-                <button class="btn-secondary mini-btn" type="button" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-                <button class="btn-secondary mini-btn" type="button" data-cat-down="${idx}" ${idx === state.categories.length - 1 ? "disabled" : ""}>↓</button>
-                <button class="btn-secondary mini-btn" type="button" data-cat-del="${idx}">×</button>
+    if (adminList) {
+        adminList.innerHTML = state.categories.map((cat, idx) => `
+            <div class="cat-manage-row">
+                <strong>${escapeHtml(cat)}</strong>
+                <div class="cat-manage-actions">
+                    <button class="btn-secondary mini-btn" type="button" data-cat-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+                    <button class="btn-secondary mini-btn" type="button" data-cat-down="${idx}" ${idx === state.categories.length - 1 ? "disabled" : ""}>↓</button>
+                    <button class="btn-secondary mini-btn" type="button" data-cat-del="${idx}">×</button>
+                </div>
             </div>
-        </div>
-    `).join("");
+        `).join("");
+    }
 }
 
 function renderCarouselHtml(prod) {
@@ -730,24 +925,168 @@ function renderCatalog() {
     if (!listEl) return;
     const filtered = activeCategory === "Todos"
         ? state.products
-        : state.products.filter((p) => p.category === activeCategory);
+        : state.products.filter((p) => getProductCategories(p).includes(activeCategory));
 
     if (!filtered.length) {
         listEl.innerHTML = `<p>No hay productos cargados en "${escapeHtml(activeCategory)}".</p>`;
         return;
     }
-    listEl.innerHTML = filtered.map((prod) => `
-        <article class="card">
-            ${renderCarouselHtml(prod)}
-            <span class="prod-cat-tag">${escapeHtml(prod.category || "")}</span>
-            <h3>${escapeHtml(prod.name)}</h3>
-            <p>${escapeHtml(prod.desc || "")}</p>
-            <span class="price">${formatPrice(prod.price)}</span>
-            <button class="btn-primary" type="button" data-add-id="${prod.id}">Agregar al carrito</button>
-        </article>
-    `).join("");
+    listEl.innerHTML = filtered.map((prod) => {
+        const cats = getProductCategories(prod);
+        const btnHtml = prod.isCustomizable
+            ? `<button class="btn-primary" type="button" data-customize-id="${prod.id}">Hacé tu propia torta</button>`
+            : `<button class="btn-primary" type="button" data-add-id="${prod.id}">Agregar al carrito</button>`;
+        return `
+            <article class="card">
+                ${renderCarouselHtml(prod)}
+                <div class="prod-tags-wrap">
+                    ${cats.map((c) => `<span class="prod-cat-tag">${escapeHtml(c)}</span>`).join("")}
+                </div>
+                <h3>${escapeHtml(prod.name)}</h3>
+                <p>${escapeHtml(prod.desc || "")}</p>
+                <span class="price">${prod.isCustomizable ? `Desde ${formatPrice(prod.price)}` : formatPrice(prod.price)}</span>
+                ${btnHtml}
+            </article>
+        `;
+    }).join("");
+
+    // Vincular gesto táctil swipe a cada carrusel de producto
+    listEl.querySelectorAll(".carousel[data-carousel-id]").forEach((carEl) => {
+        const id = carEl.dataset.carouselId;
+        attachSwipeListener(
+            carEl,
+            () => updateCarouselSlide(id, (carouselIndices[id] || 0) - 1),
+            () => updateCarouselSlide(id, (carouselIndices[id] || 0) + 1)
+        );
+    });
 }
 
+/* --------------------------------------------------------------------------
+   Personalizador de Tortas ("Hacé tu propia torta")
+   -------------------------------------------------------------------------- */
+function openCakeBuilder(prodId) {
+    const prod = state.products.find((p) => String(p.id) === String(prodId));
+    if (!prod) return;
+
+    showLoading("Abriendo personalizador...");
+    activeCakeProductId = prod.id;
+    cakeBuilderTiers = 1;
+    cakeBuilderFillings = new Set();
+    cakeBuilderToppers = new Set();
+
+    const cfg = prod.cakeConfig || { allowTiers: true, allowFillings: true, allowToppers: true };
+    const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
+
+    document.getElementById("cake-base-name").textContent = prod.name;
+    document.getElementById("cake-base-desc").textContent = prod.desc || "";
+    document.getElementById("cake-base-price").textContent = `Base: ${formatPrice(prod.price)}`;
+
+    const tiersSec = document.getElementById("cake-tiers-section");
+    tiersSec?.classList.toggle("hidden", !cfg.allowTiers);
+    const tierExtraEl = document.getElementById("cake-tier-extra-label");
+    if (tierExtraEl) {
+        tierExtraEl.textContent = opts.extraTierPrice > 0
+            ? `(+${formatPrice(opts.extraTierPrice)} por piso extra · máx. ${opts.maxTiers})`
+            : `(Máx. ${opts.maxTiers} pisos)`;
+    }
+
+    const fillingsSec = document.getElementById("cake-fillings-section");
+    const fillingsList = document.getElementById("cake-fillings-list");
+    fillingsSec?.classList.toggle("hidden", !cfg.allowFillings || !(opts.fillings || []).length);
+    if (fillingsList) {
+        fillingsList.innerHTML = (opts.fillings || []).map((f) => `
+            <label class="cake-option-card">
+                <span class="cake-option-left">
+                    <input type="checkbox" data-cake-filling="${escapeAttr(f.id)}" />
+                    <span>${escapeHtml(f.name)}</span>
+                </span>
+                <span class="cake-option-price">${f.price > 0 ? `+${formatPrice(f.price)}` : "Incluido"}</span>
+            </label>
+        `).join("");
+    }
+
+    const toppersSec = document.getElementById("cake-toppers-section");
+    const toppersList = document.getElementById("cake-toppers-list");
+    toppersSec?.classList.toggle("hidden", !cfg.allowToppers || !(opts.toppers || []).length);
+    if (toppersList) {
+        toppersList.innerHTML = (opts.toppers || []).map((t) => `
+            <label class="cake-option-card">
+                <span class="cake-option-left">
+                    <input type="checkbox" data-cake-topper="${escapeAttr(t.id)}" />
+                    <span>${escapeHtml(t.name)}</span>
+                </span>
+                <span class="cake-option-price">${t.price > 0 ? `+${formatPrice(t.price)}` : "Incluido"}</span>
+            </label>
+        `).join("");
+    }
+
+    updateCakeBuilderTotal();
+
+    document.getElementById("cake-modal-backdrop")?.classList.remove("hidden");
+    document.getElementById("cake-builder-modal")?.classList.remove("hidden");
+    hideLoading(180);
+}
+
+function closeCakeBuilder() {
+    document.getElementById("cake-modal-backdrop")?.classList.add("hidden");
+    document.getElementById("cake-builder-modal")?.classList.add("hidden");
+    activeCakeProductId = null;
+}
+
+function updateCakeBuilderTotal() {
+    const prod = state.products.find((p) => String(p.id) === String(activeCakeProductId));
+    if (!prod) return;
+    const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
+    let total = Number(prod.price) || 0;
+
+    document.getElementById("cake-tier-count").textContent = String(cakeBuilderTiers);
+    if (cakeBuilderTiers > 1) {
+        total += (cakeBuilderTiers - 1) * (Number(opts.extraTierPrice) || 0);
+    }
+
+    (opts.fillings || []).forEach((f) => {
+        if (cakeBuilderFillings.has(f.id)) total += Number(f.price) || 0;
+    });
+    (opts.toppers || []).forEach((t) => {
+        if (cakeBuilderToppers.has(t.id)) total += Number(t.price) || 0;
+    });
+
+    const totalEl = document.getElementById("cake-builder-total");
+    if (totalEl) totalEl.textContent = formatPrice(total);
+    return total;
+}
+
+function renderAdminCakeOptions() {
+    const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
+    const maxEl = document.getElementById("cake-cfg-max-tiers");
+    const priceEl = document.getElementById("cake-cfg-tier-price");
+    if (maxEl) maxEl.value = opts.maxTiers || 4;
+    if (priceEl) priceEl.value = opts.extraTierPrice ?? 3000;
+
+    const fillingsWrap = document.getElementById("admin-fillings-list");
+    if (fillingsWrap) {
+        fillingsWrap.innerHTML = (opts.fillings || []).map((f, idx) => `
+            <div class="cat-manage-row">
+                <span><strong>${escapeHtml(f.name)}</strong> — ${formatPrice(f.price || 0)}</span>
+                <button class="btn-secondary mini-btn" type="button" data-del-filling="${idx}">×</button>
+            </div>
+        `).join("");
+    }
+
+    const toppersWrap = document.getElementById("admin-toppers-list");
+    if (toppersWrap) {
+        toppersWrap.innerHTML = (opts.toppers || []).map((t, idx) => `
+            <div class="cat-manage-row">
+                <span><strong>${escapeHtml(t.name)}</strong> — ${formatPrice(t.price || 0)}</span>
+                <button class="btn-secondary mini-btn" type="button" data-del-topper="${idx}">×</button>
+            </div>
+        `).join("");
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Carrito
+   -------------------------------------------------------------------------- */
 function renderCart() {
     const itemsEl = document.getElementById("cart-items");
     const totalEl = document.getElementById("cart-total-amount");
@@ -757,7 +1096,8 @@ function renderCart() {
 
     let total = 0;
     let count = 0;
-    const entries = Object.entries(state.cart).filter(([, q]) => q > 0);
+    const entries = state.cart.filter((item) => item && item.qty > 0);
+
     if (!entries.length) {
         itemsEl.innerHTML = '<li class="cart-item">Todavía no agregaste productos.</li>';
         totalEl.textContent = formatPrice(0);
@@ -765,30 +1105,44 @@ function renderCart() {
         clearBtn?.classList.add("hidden");
         return;
     }
+
     clearBtn?.classList.remove("hidden");
-    itemsEl.innerHTML = entries.map(([id, qty]) => {
-        const prod = state.products.find((p) => String(p.id) === String(id));
-        if (!prod) return "";
-        const sub = prod.price * qty;
+    itemsEl.innerHTML = entries.map((item) => {
+        const prod = state.products.find((p) => String(p.id) === String(item.productId));
+        if (!prod && !item.custom) return "";
+        const unitPrice = item.custom ? Number(item.custom.unitPrice) : Number(prod.price);
+        const name = item.custom ? item.custom.name : prod.name;
+        const sub = unitPrice * item.qty;
         total += sub;
-        count += qty;
+        count += item.qty;
         return `
             <li class="cart-item">
                 <div>
-                    <strong>${escapeHtml(prod.name)}</strong><br />
-                    <small>${formatPrice(prod.price)} c/u · Subtotal: ${formatPrice(sub)}</small>
+                    <strong>${escapeHtml(name)}</strong>
+                    ${item.custom?.summary ? `<span class="cart-item-details">${escapeHtml(item.custom.summary)}</span>` : ""}
+                    <small>${formatPrice(unitPrice)} c/u · Subtotal: ${formatPrice(sub)}</small>
                 </div>
                 <div class="qty-controls">
-                    <button class="qty-btn" type="button" data-dec-id="${prod.id}">-</button>
-                    <span>${qty}</span>
-                    <button class="qty-btn" type="button" data-inc-id="${prod.id}">+</button>
-                    <button class="qty-remove" type="button" data-remove-id="${prod.id}">×</button>
+                    <button class="qty-btn" type="button" data-dec-key="${escapeAttr(item.key)}">-</button>
+                    <span>${item.qty}</span>
+                    <button class="qty-btn" type="button" data-inc-key="${escapeAttr(item.key)}">+</button>
+                    <button class="qty-remove" type="button" data-remove-key="${escapeAttr(item.key)}">×</button>
                 </div>
             </li>
         `;
     }).join("");
+
     totalEl.textContent = formatPrice(total);
     if (countEl) countEl.textContent = String(count);
+}
+
+function addStandardToCart(prodId) {
+    const key = String(prodId);
+    const existing = state.cart.find((i) => i.key === key && !i.custom);
+    if (existing) existing.qty += 1;
+    else state.cart.push({ key, productId: prodId, qty: 1, custom: null });
+    saveCartToStorage();
+    renderCart();
 }
 
 function renderAdminBanners() {
@@ -848,12 +1202,20 @@ function resetProductForm() {
     document.getElementById("form-title").textContent = "Agregar producto";
     document.getElementById("add-product-btn").textContent = "Guardar producto";
     document.getElementById("cancel-edit-btn")?.classList.add("hidden");
-    if (state.categories.length) document.getElementById("prod-category").value = state.categories[0];
     document.getElementById("prod-name").value = "";
     document.getElementById("prod-price").value = "";
     document.getElementById("prod-desc").value = "";
     document.getElementById("prod-files").value = "";
     document.getElementById("prod-urls").value = "";
+    const custEl = document.getElementById("prod-customizable");
+    if (custEl) custEl.checked = false;
+    document.getElementById("prod-cake-toggles")?.classList.add("hidden");
+    document.getElementById("prod-allow-tiers").checked = true;
+    document.getElementById("prod-allow-fillings").checked = true;
+    document.getElementById("prod-allow-toppers").checked = true;
+    document.querySelectorAll("#prod-categories-checkboxes input").forEach((inp) => {
+        inp.checked = false;
+    });
     renderEditImagesPreview();
 }
 
@@ -862,11 +1224,13 @@ function renderAdminProducts() {
     if (!el) return;
     el.innerHTML = state.products.map((p) => {
         const count = Array.isArray(p.images) ? p.images.length : 0;
+        const cats = getProductCategories(p).join(", ");
+        const customBadge = p.isCustomizable ? " · Personalizable" : "";
         return `
             <div class="admin-row">
                 <span>
                     <strong>${escapeHtml(p.name)}</strong> — ${formatPrice(p.price)}
-                    <small>[${escapeHtml(p.category || "")}] · (${count} ${count === 1 ? "foto" : "fotos"})</small>
+                    <small>[${escapeHtml(cats)}] · (${count} ${count === 1 ? "foto" : "fotos"})${customBadge}</small>
                 </span>
                 <div class="admin-row-actions">
                     <button class="btn-secondary" type="button" data-edit-id="${p.id}">Editar</button>
@@ -878,7 +1242,7 @@ function renderAdminProducts() {
 }
 
 /* --------------------------------------------------------------------------
-   Lienzo libre (solo para nosotros.html)
+   Lienzo libre (solo para nosotros.html y solo editable por admin)
    -------------------------------------------------------------------------- */
 function getCanvasItems(pageKey = activeCanvasPage) {
     if (!state.pageCanvases[pageKey]) state.pageCanvases[pageKey] = [];
@@ -887,12 +1251,12 @@ function getCanvasItems(pageKey = activeCanvasPage) {
 
 function updateCanvasHeight(canvas, items, canEdit) {
     if (!items.length) {
-        canvas.style.minHeight = "420px";
+        canvas.style.minHeight = canEdit ? "420px" : "220px";
         return;
     }
     const maxBottom = Math.max(...items.map((it) => (Number(it.y) || 0) + (Number(it.h) || 0)));
     const extraSpace = canEdit ? 240 : 60;
-    canvas.style.minHeight = `${Math.max(460, maxBottom + extraSpace)}px`;
+    canvas.style.minHeight = `${Math.max(canEdit ? 460 : 220, maxBottom + extraSpace)}px`;
 }
 
 function renderPageCanvases() {
@@ -1095,7 +1459,7 @@ async function addCanvasImages(files, pageKey = activeCanvasPage) {
 }
 
 /* --------------------------------------------------------------------------
-   Recuadros FLOTANTES LIBRES + Espacios en blanco REALES en index.html
+   Recuadros flotantes + Espacios en blanco en index.html
    -------------------------------------------------------------------------- */
 function getNextBlockZ() {
     const maxZ = state.customBlocks.reduce((acc, b) => Math.max(acc, Number(b.z) || 10), 10);
@@ -1519,6 +1883,7 @@ function applyLayoutToStorefront() {
 
 async function requireAdminAuth(onSuccess) {
     if (isAdminAuthenticated) {
+        updateNosotrosAdminVisibility();
         onSuccess();
         return;
     }
@@ -1529,7 +1894,7 @@ async function requireAdminAuth(onSuccess) {
     const { data: sessionData } = await sb.auth.getSession();
     if (sessionData?.session) {
         isAdminAuthenticated = true;
-        document.getElementById("story-admin-toolbar")?.classList.remove("hidden");
+        updateNosotrosAdminVisibility();
         onSuccess();
         return;
     }
@@ -1538,16 +1903,18 @@ async function requireAdminAuth(onSuccess) {
     const password = prompt("Ingresá tu contraseña:");
     if (!password) return;
 
+    showLoading("Verificando acceso...");
     const { error } = await sb.auth.signInWithPassword({
         email: email.trim(),
         password
     });
+    hideLoading(100);
     if (error) {
         alert("Credenciales incorrectas: " + error.message);
         return;
     }
     isAdminAuthenticated = true;
-    document.getElementById("story-admin-toolbar")?.classList.remove("hidden");
+    updateNosotrosAdminVisibility();
     onSuccess();
 }
 
@@ -1573,6 +1940,7 @@ function showAdminView() {
     applyLayoutToStorefront();
     document.getElementById("storefront-view")?.classList.add("hidden");
     document.getElementById("admin-panel")?.classList.remove("hidden");
+    renderAdminCakeOptions();
     renderStoryInspector();
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1685,6 +2053,17 @@ sectionsContainer?.addEventListener("change", (e) => {
     }
 });
 
+// Navegación con transición de carga sutil entre páginas
+document.addEventListener("click", (e) => {
+    const link = e.target.closest("a[href]");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("http") || href.startsWith("#") || link.target === "_blank") return;
+    if (href.includes("nosotros.html") || href.includes("index.html")) {
+        showLoading("Cargando página...");
+    }
+});
+
 document.getElementById("menu-toggle-btn")?.addEventListener("click", () => {
     const nav = document.getElementById("drawer-nav");
     const backdrop = document.getElementById("nav-backdrop");
@@ -1706,12 +2085,18 @@ document.getElementById("drawer-nav")?.addEventListener("click", (e) => {
     document.getElementById("nav-backdrop")?.classList.add("hidden");
 });
 
-document.getElementById("banner-carousel-display")?.addEventListener("click", (e) => {
+const bannerCarouselEl = document.getElementById("banner-carousel-display");
+bannerCarouselEl?.addEventListener("click", (e) => {
     if (e.target.closest("#banner-prev-btn")) return setActiveBannerSlide(activeBannerIndex - 1);
     if (e.target.closest("#banner-next-btn")) return setActiveBannerSlide(activeBannerIndex + 1);
     const dot = e.target.closest("[data-banner-dot]");
     if (dot) setActiveBannerSlide(Number(dot.dataset.bannerDot));
 });
+attachSwipeListener(
+    bannerCarouselEl,
+    () => setActiveBannerSlide(activeBannerIndex - 1),
+    () => setActiveBannerSlide(activeBannerIndex + 1)
+);
 
 document.getElementById("header-cart-btn")?.addEventListener("click", (e) => {
     if (e.currentTarget.tagName === "A") return;
@@ -1736,12 +2121,14 @@ document.getElementById("category-bar")?.addEventListener("click", (e) => {
 });
 
 document.getElementById("product-list")?.addEventListener("click", (e) => {
+    const customBtn = e.target.closest("[data-customize-id]");
+    if (customBtn) {
+        openCakeBuilder(customBtn.dataset.customizeId);
+        return;
+    }
     const add = e.target.closest("[data-add-id]");
     if (add) {
-        const k = String(add.dataset.addId);
-        state.cart[k] = (state.cart[k] || 0) + 1;
-        saveCartToStorage();
-        renderCart();
+        addStandardToCart(add.dataset.addId);
         return;
     }
     const prev = e.target.closest("[data-prev-id]");
@@ -1752,27 +2139,96 @@ document.getElementById("product-list")?.addEventListener("click", (e) => {
     if (dot) return updateCarouselSlide(dot.dataset.dotId, Number(dot.dataset.dotIndex));
 });
 
+// Eventos del Modal Personalizador de Tortas
+document.getElementById("close-cake-modal-btn")?.addEventListener("click", closeCakeBuilder);
+document.getElementById("cake-modal-backdrop")?.addEventListener("click", closeCakeBuilder);
+document.getElementById("cake-tier-dec")?.addEventListener("click", () => {
+    if (cakeBuilderTiers > 1) {
+        cakeBuilderTiers -= 1;
+        updateCakeBuilderTotal();
+    }
+});
+document.getElementById("cake-tier-inc")?.addEventListener("click", () => {
+    const maxTiers = Number(state.cakeOptions?.maxTiers) || 4;
+    if (cakeBuilderTiers < maxTiers) {
+        cakeBuilderTiers += 1;
+        updateCakeBuilderTotal();
+    }
+});
+document.getElementById("cake-fillings-list")?.addEventListener("change", (e) => {
+    const inp = e.target.closest("[data-cake-filling]");
+    if (!inp) return;
+    if (inp.checked) cakeBuilderFillings.add(inp.dataset.cakeFilling);
+    else cakeBuilderFillings.delete(inp.dataset.cakeFilling);
+    updateCakeBuilderTotal();
+});
+document.getElementById("cake-toppers-list")?.addEventListener("change", (e) => {
+    const inp = e.target.closest("[data-cake-topper]");
+    if (!inp) return;
+    if (inp.checked) cakeBuilderToppers.add(inp.dataset.cakeTopper);
+    else cakeBuilderToppers.delete(inp.dataset.cakeTopper);
+    updateCakeBuilderTotal();
+});
+document.getElementById("cake-add-to-cart-btn")?.addEventListener("click", () => {
+    const prod = state.products.find((p) => String(p.id) === String(activeCakeProductId));
+    if (!prod) return;
+    const opts = state.cakeOptions || DEFAULT_CAKE_OPTIONS;
+    const unitPrice = updateCakeBuilderTotal();
+
+    const parts = [];
+    if (prod.cakeConfig?.allowTiers !== false) {
+        parts.push(`${cakeBuilderTiers} ${cakeBuilderTiers === 1 ? "piso" : "pisos"}`);
+    }
+    const selFillings = (opts.fillings || []).filter((f) => cakeBuilderFillings.has(f.id)).map((f) => f.name);
+    if (selFillings.length) parts.push(`Rellenos: ${selFillings.join(", ")}`);
+    const selToppers = (opts.toppers || []).filter((t) => cakeBuilderToppers.has(t.id)).map((t) => t.name);
+    if (selToppers.length) parts.push(`Toppers: ${selToppers.join(", ")}`);
+
+    const summary = parts.join(" · ");
+    const key = `custom-${prod.id}-${Date.now()}`;
+    state.cart.push({
+        key,
+        productId: prod.id,
+        qty: 1,
+        custom: {
+            name: `${prod.name} (Personalizada)`,
+            summary,
+            unitPrice
+        }
+    });
+    saveCartToStorage();
+    renderCart();
+    closeCakeBuilder();
+    document.getElementById("cart-backdrop")?.classList.remove("hidden");
+    document.getElementById("cart-drawer")?.classList.remove("hidden");
+});
+
 document.getElementById("cart-items")?.addEventListener("click", (e) => {
-    const inc = e.target.closest("[data-inc-id]");
-    const dec = e.target.closest("[data-dec-id]");
-    const rem = e.target.closest("[data-remove-id]");
-    const id = inc?.dataset.incId || dec?.dataset.decId || rem?.dataset.removeId;
-    if (!id) return;
-    if (inc) state.cart[id] = (state.cart[id] || 0) + 1;
-    if (dec) { const n = (state.cart[id] || 0) - 1; if (n <= 0) delete state.cart[id]; else state.cart[id] = n; }
-    if (rem) delete state.cart[id];
+    const inc = e.target.closest("[data-inc-key]");
+    const dec = e.target.closest("[data-dec-key]");
+    const rem = e.target.closest("[data-remove-key]");
+    const key = inc?.dataset.incKey || dec?.dataset.decKey || rem?.dataset.removeKey;
+    if (!key) return;
+    const idx = state.cart.findIndex((i) => i.key === key);
+    if (idx === -1) return;
+    if (inc) state.cart[idx].qty += 1;
+    if (dec) {
+        state.cart[idx].qty -= 1;
+        if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+    }
+    if (rem) state.cart.splice(idx, 1);
     saveCartToStorage();
     renderCart();
 });
 
 document.getElementById("clear-cart-btn")?.addEventListener("click", () => {
-    state.cart = {};
+    state.cart = [];
     saveCartToStorage();
     renderCart();
 });
 
 document.getElementById("send-whatsapp-btn")?.addEventListener("click", () => {
-    const entries = Object.entries(state.cart).filter(([, q]) => q > 0);
+    const entries = state.cart.filter((i) => i && i.qty > 0);
     if (!entries.length) { alert("Agregá al menos un producto."); return; }
     const date = document.getElementById("delivery-date").value;
     const time = document.getElementById("delivery-time").value;
@@ -1780,11 +2236,14 @@ document.getElementById("send-whatsapp-btn")?.addEventListener("click", () => {
     const phone = (state.config.whatsapp || DEFAULT_WHATSAPP).replace(/\D/g, "");
     let total = 0;
     const lines = [`Hola! Quiero confirmar un pedido en *${state.config.brandName}*:`, ""];
-    entries.forEach(([id, q]) => {
-        const p = state.products.find((x) => String(x.id) === String(id));
-        if (!p) return;
-        total += p.price * q;
-        lines.push(`- ${q}x ${p.name} (${formatPrice(p.price * q)})`);
+    entries.forEach((item) => {
+        const p = state.products.find((x) => String(x.id) === String(item.productId));
+        if (!p && !item.custom) return;
+        const unit = item.custom ? Number(item.custom.unitPrice) : Number(p.price);
+        const name = item.custom ? item.custom.name : p.name;
+        total += unit * item.qty;
+        lines.push(`- ${item.qty}x ${name} (${formatPrice(unit * item.qty)})`);
+        if (item.custom?.summary) lines.push(`  (${item.custom.summary})`);
     });
     lines.push("", `*Total: ${formatPrice(total)}*`, `Fecha: ${date}`, `Hora: ${time}`);
     const name = document.getElementById("customer-name").value.trim();
@@ -1821,6 +2280,52 @@ document.getElementById("admin-section-nav")?.addEventListener("change", (e) => 
     if (!target) return;
     if (target.tagName === "DETAILS") target.open = true;
     target.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+document.getElementById("prod-customizable")?.addEventListener("change", (e) => {
+    document.getElementById("prod-cake-toggles")?.classList.toggle("hidden", !e.target.checked);
+});
+
+// Eventos admin del Personalizador de Tortas
+document.getElementById("save-cake-tiers-btn")?.addEventListener("click", async () => {
+    state.cakeOptions.maxTiers = Math.max(1, Number(document.getElementById("cake-cfg-max-tiers").value) || 4);
+    state.cakeOptions.extraTierPrice = Math.max(0, Number(document.getElementById("cake-cfg-tier-price").value) || 0);
+    await syncAllToSupabase();
+    alert("Configuración de pisos guardada.");
+});
+document.getElementById("add-filling-btn")?.addEventListener("click", async () => {
+    const name = document.getElementById("new-filling-name").value.trim();
+    const price = Math.max(0, Number(document.getElementById("new-filling-price").value) || 0);
+    if (!name) return;
+    state.cakeOptions.fillings.push({ id: `fill-${Date.now()}`, name, price });
+    document.getElementById("new-filling-name").value = "";
+    document.getElementById("new-filling-price").value = "";
+    await syncAllToSupabase();
+    renderAdminCakeOptions();
+});
+document.getElementById("admin-fillings-list")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-del-filling]");
+    if (!btn) return;
+    state.cakeOptions.fillings.splice(Number(btn.dataset.delFilling), 1);
+    await syncAllToSupabase();
+    renderAdminCakeOptions();
+});
+document.getElementById("add-topper-btn")?.addEventListener("click", async () => {
+    const name = document.getElementById("new-topper-name").value.trim();
+    const price = Math.max(0, Number(document.getElementById("new-topper-price").value) || 0);
+    if (!name) return;
+    state.cakeOptions.toppers.push({ id: `top-${Date.now()}`, name, price });
+    document.getElementById("new-topper-name").value = "";
+    document.getElementById("new-topper-price").value = "";
+    await syncAllToSupabase();
+    renderAdminCakeOptions();
+});
+document.getElementById("admin-toppers-list")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-del-topper]");
+    if (!btn) return;
+    state.cakeOptions.toppers.splice(Number(btn.dataset.delTopper), 1);
+    await syncAllToSupabase();
+    renderAdminCakeOptions();
 });
 
 document.getElementById("save-config-btn")?.addEventListener("click", async () => {
@@ -1910,7 +2415,11 @@ document.getElementById("admin-categories")?.addEventListener("click", async (e)
     const del = e.target.closest("[data-cat-del]");
     if (del && state.categories.length > 1) {
         const removed = state.categories.splice(Number(del.dataset.catDel), 1)[0];
-        state.products.forEach((p) => { if (p.category === removed) p.category = state.categories[0]; });
+        state.products.forEach((p) => {
+            p.categories = getProductCategories(p).filter((c) => c !== removed);
+            if (!p.categories.length) p.categories = [state.categories[0]];
+            p.category = p.categories[0];
+        });
         await syncAllToSupabase();
         renderCategories();
         renderCatalog();
@@ -1928,10 +2437,19 @@ document.getElementById("edit-images-grid")?.addEventListener("click", (e) => {
 document.getElementById("cancel-edit-btn")?.addEventListener("click", resetProductForm);
 
 document.getElementById("add-product-btn")?.addEventListener("click", async () => {
-    const category = document.getElementById("prod-category").value || state.categories[0];
+    const selectedCats = Array.from(document.querySelectorAll("#prod-categories-checkboxes input:checked")).map((i) => i.value);
+    const categories = selectedCats.length ? selectedCats : [state.categories[0]];
+    const category = categories[0];
     const name = document.getElementById("prod-name").value.trim();
     const price = Number(document.getElementById("prod-price").value);
     const desc = document.getElementById("prod-desc").value.trim();
+    const isCustomizable = Boolean(document.getElementById("prod-customizable")?.checked);
+    const cakeConfig = {
+        allowTiers: Boolean(document.getElementById("prod-allow-tiers")?.checked),
+        allowFillings: Boolean(document.getElementById("prod-allow-fillings")?.checked),
+        allowToppers: Boolean(document.getElementById("prod-allow-toppers")?.checked)
+    };
+
     if (!name || Number.isNaN(price) || price < 0) {
         alert("Completá nombre y precio.");
         return;
@@ -1946,11 +2464,11 @@ document.getElementById("add-product-btn")?.addEventListener("click", async () =
 
     if (editingProductId !== null) {
         const i = state.products.findIndex((p) => String(p.id) === String(editingProductId));
-        if (i !== -1) state.products[i] = { ...state.products[i], category, name, price, desc, images };
+        if (i !== -1) state.products[i] = { ...state.products[i], category, categories, name, price, desc, images, isCustomizable, cakeConfig };
         carouselIndices[editingProductId] = 0;
     } else {
         const id = Date.now();
-        state.products.push({ id, category, name, price, desc, images });
+        state.products.push({ id, category, categories, name, price, desc, images, isCustomizable, cakeConfig });
         carouselIndices[id] = 0;
     }
     await syncAllToSupabase();
@@ -1970,10 +2488,23 @@ document.getElementById("admin-products")?.addEventListener("click", async (e) =
         document.getElementById("form-title").textContent = `Editando: ${p.name}`;
         document.getElementById("add-product-btn").textContent = "Actualizar producto";
         document.getElementById("cancel-edit-btn")?.classList.remove("hidden");
-        document.getElementById("prod-category").value = p.category;
+
+        const pCats = getProductCategories(p);
+        document.querySelectorAll("#prod-categories-checkboxes input").forEach((inp) => {
+            inp.checked = pCats.includes(inp.value);
+        });
+
         document.getElementById("prod-name").value = p.name;
         document.getElementById("prod-price").value = p.price;
         document.getElementById("prod-desc").value = p.desc || "";
+
+        const custEl = document.getElementById("prod-customizable");
+        if (custEl) custEl.checked = Boolean(p.isCustomizable);
+        document.getElementById("prod-cake-toggles")?.classList.toggle("hidden", !p.isCustomizable);
+        document.getElementById("prod-allow-tiers").checked = p.cakeConfig?.allowTiers !== false;
+        document.getElementById("prod-allow-fillings").checked = p.cakeConfig?.allowFillings !== false;
+        document.getElementById("prod-allow-toppers").checked = p.cakeConfig?.allowToppers !== false;
+
         renderEditImagesPreview();
         return;
     }
@@ -1981,7 +2512,7 @@ document.getElementById("admin-products")?.addEventListener("click", async (e) =
     if (del) {
         const id = String(del.dataset.delId);
         state.products = state.products.filter((p) => String(p.id) !== id);
-        delete state.cart[id];
+        state.cart = state.cart.filter((i) => String(i.productId) !== id);
         saveCartToStorage();
         await syncAllToSupabase();
         renderCatalog();
@@ -2037,6 +2568,7 @@ document.getElementById("story-save-canvas-btn")?.addEventListener("click", asyn
 
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+        closeCakeBuilder();
         document.getElementById("cart-drawer")?.classList.add("hidden");
         document.getElementById("cart-backdrop")?.classList.add("hidden");
         document.getElementById("drawer-nav")?.classList.add("hidden");
@@ -2058,6 +2590,7 @@ document.getElementById("brand-logo")?.addEventListener("click", () => {
 });
 
 async function initApp() {
+    showLoading(activeCanvasPage === "nosotros" ? "Cargando historia..." : "Preparando Dulce Club...");
     ensureLiveBlankButton();
     initTreatRain();
     await loadStateFromSupabase();
@@ -2069,8 +2602,10 @@ async function initApp() {
     renderCart();
     renderAdminBanners();
     renderAdminProducts();
+    renderAdminCakeOptions();
     applyLayoutToStorefront();
     renderStoryInspector();
+    hideLoading(200);
 }
 
 initApp();

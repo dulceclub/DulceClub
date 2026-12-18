@@ -10,6 +10,15 @@
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="index">
+    <!-- Pantalla de carga sutil -->
+    <div class="loading-overlay" id="loading-overlay" aria-live="polite" aria-busy="true">
+        <div class="loading-card">
+            <img src="LogoDulce.png" alt="Dulce Club" class="loading-logo" />
+            <div class="loading-spinner" aria-hidden="true"></div>
+            <p class="loading-text" id="loading-text">Preparando Dulce Club...</p>
+        </div>
+    </div>
+
     <div id="storefront-view">
         <div class="editorial-ribbon" id="editorial-ribbon">
             Pedidos con anticipación · Retiro y entregas coordinadas por WhatsApp
@@ -179,6 +188,59 @@
         <footer class="footer"></footer>
     </div>
 
+    <!-- Modal Personalizador de Tortas ("Hacé tu propia torta") -->
+    <div class="cake-modal-backdrop hidden" id="cake-modal-backdrop"></div>
+    <section class="cake-modal hidden" id="cake-builder-modal" role="dialog" aria-modal="true" aria-labelledby="cake-modal-title">
+        <div class="cake-modal-header">
+            <div>
+                <p class="editorial-kicker">Personalizador</p>
+                <h2 id="cake-modal-title">Hacé tu propia torta</h2>
+            </div>
+            <button class="close-drawer-btn" type="button" id="close-cake-modal-btn" aria-label="Cerrar personalizador">×</button>
+        </div>
+
+        <div class="cake-modal-body">
+            <div class="cake-base-summary">
+                <div>
+                    <strong id="cake-base-name">Torta</strong>
+                    <small id="cake-base-desc"></small>
+                </div>
+                <span class="cake-base-price" id="cake-base-price">$0</span>
+            </div>
+
+            <div class="cake-section" id="cake-tiers-section">
+                <h3>Pisos</h3>
+                <p class="cake-help" id="cake-tier-help">Elegí la cantidad de pisos.</p>
+                <div class="cake-tier-control">
+                    <button type="button" class="qty-btn" id="cake-tier-dec">−</button>
+                    <span id="cake-tier-count">1</span>
+                    <button type="button" class="qty-btn" id="cake-tier-inc">+</button>
+                    <small id="cake-tier-extra-label"></small>
+                </div>
+            </div>
+
+            <div class="cake-section" id="cake-fillings-section">
+                <h3>Rellenos</h3>
+                <p class="cake-help">Seleccioná los rellenos que quieras sumar.</p>
+                <div class="cake-options-grid" id="cake-fillings-list"></div>
+            </div>
+
+            <div class="cake-section" id="cake-toppers-section">
+                <h3>Toppers &amp; decoraciones</h3>
+                <p class="cake-help">Sumá detalles especiales para tu torta.</p>
+                <div class="cake-options-grid" id="cake-toppers-list"></div>
+            </div>
+        </div>
+
+        <div class="cake-modal-footer">
+            <div class="cake-total-box">
+                <span>Total estimado</span>
+                <strong id="cake-builder-total">$0</strong>
+            </div>
+            <button type="button" class="btn-primary cake-add-btn" id="cake-add-to-cart-btn">Agregar al carrito</button>
+        </div>
+    </section>
+
     <div class="cart-backdrop hidden" id="cart-backdrop"></div>
 
     <aside class="cart-drawer hidden" id="cart-drawer" aria-label="Carrito de compras">
@@ -223,6 +285,7 @@
                 <option value="acc-config">Configuración general</option>
                 <option value="acc-banners">Banners</option>
                 <option value="acc-catalog">Categorías y productos</option>
+                <option value="acc-cake-builder">Personalizador de tortas</option>
                 <option value="acc-canvas">Inspector de lienzos libres</option>
             </select>
         </div>
@@ -283,14 +346,37 @@
 
                 <div class="admin-card">
                     <h3 id="form-title">Agregar producto</h3>
-                    <label for="prod-category">Categoría</label>
-                    <select id="prod-category"></select>
+                    <label>Categorías (podés marcar varias)</label>
+                    <div id="prod-categories-checkboxes" class="multi-check-grid"></div>
+
                     <label for="prod-name">Nombre</label>
                     <input id="prod-name" type="text" />
-                    <label for="prod-price">Precio (ARS)</label>
+                    <label for="prod-price">Precio base (ARS)</label>
                     <input id="prod-price" type="number" min="0" step="100" />
                     <label for="prod-desc">Descripción</label>
                     <textarea id="prod-desc" rows="2"></textarea>
+
+                    <div class="admin-toggle-box">
+                        <label class="checkbox-inline">
+                            <input type="checkbox" id="prod-customizable" />
+                            <span>Habilitar «Hacé tu propia torta» para este producto</span>
+                        </label>
+                        <div id="prod-cake-toggles" class="prod-cake-toggles hidden">
+                            <label class="checkbox-inline">
+                                <input type="checkbox" id="prod-allow-tiers" checked />
+                                <span>Permitir elegir pisos</span>
+                            </label>
+                            <label class="checkbox-inline">
+                                <input type="checkbox" id="prod-allow-fillings" checked />
+                                <span>Permitir elegir rellenos</span>
+                            </label>
+                            <label class="checkbox-inline">
+                                <input type="checkbox" id="prod-allow-toppers" checked />
+                                <span>Permitir elegir toppers / decoraciones</span>
+                            </label>
+                        </div>
+                    </div>
+
                     <label for="prod-files">Fotos (archivos)</label>
                     <input id="prod-files" type="file" accept="image/*" multiple />
                     <label for="prod-urls">Fotos (URLs separadas por coma o salto de línea)</label>
@@ -309,6 +395,44 @@
             <div class="admin-card">
                 <h3>Productos cargados</h3>
                 <div id="admin-products"></div>
+            </div>
+        </details>
+
+        <details class="admin-accordion" id="acc-cake-builder">
+            <summary>Personalizador de tortas (Pisos, Rellenos y Toppers)</summary>
+            <div class="admin-card">
+                <div class="cake-admin-grid">
+                    <div class="cake-admin-box">
+                        <h3>Configuración de pisos</h3>
+                        <label for="cake-cfg-max-tiers">Máximo de pisos permitidos</label>
+                        <input id="cake-cfg-max-tiers" type="number" min="1" max="10" value="4" />
+                        <label for="cake-cfg-tier-price">Precio extra por cada piso adicional (ARS)</label>
+                        <input id="cake-cfg-tier-price" type="number" min="0" step="100" value="3000" />
+                        <div class="admin-form-actions">
+                            <button class="btn-secondary" type="button" id="save-cake-tiers-btn">Guardar pisos</button>
+                        </div>
+                    </div>
+
+                    <div class="cake-admin-box">
+                        <h3>Rellenos</h3>
+                        <div class="inline-row">
+                            <input id="new-filling-name" type="text" placeholder="Ej: Dulce de leche" />
+                            <input id="new-filling-price" type="number" min="0" step="100" placeholder="Precio ($)" style="max-width:130px;" />
+                            <button class="btn-secondary inline-btn" type="button" id="add-filling-btn">Agregar</button>
+                        </div>
+                        <div id="admin-fillings-list" class="category-manage-list"></div>
+                    </div>
+
+                    <div class="cake-admin-box">
+                        <h3>Toppers / decoraciones</h3>
+                        <div class="inline-row">
+                            <input id="new-topper-name" type="text" placeholder="Ej: Mariposas doradas" />
+                            <input id="new-topper-price" type="number" min="0" step="100" placeholder="Precio ($)" style="max-width:130px;" />
+                            <button class="btn-secondary inline-btn" type="button" id="add-topper-btn">Agregar</button>
+                        </div>
+                        <div id="admin-toppers-list" class="category-manage-list"></div>
+                    </div>
+                </div>
             </div>
         </details>
 

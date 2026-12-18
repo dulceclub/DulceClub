@@ -10,6 +10,15 @@
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="nosotros">
+    <!-- Pantalla de carga sutil -->
+    <div class="loading-overlay" id="loading-overlay" aria-live="polite" aria-busy="true">
+        <div class="loading-card">
+            <img src="LogoDulce.png" alt="Dulce Club" class="loading-logo" />
+            <div class="loading-spinner" aria-hidden="true"></div>
+            <p class="loading-text" id="loading-text">Cargando historia...</p>
+        </div>
+    </div>
+
     <div id="storefront-view">
         <div class="editorial-ribbon" id="editorial-ribbon"></div>
 
@@ -49,7 +58,8 @@
                     <p class="editorial-kicker">Historia &amp; taller</p>
                     <h1 class="editorial-title">Nosotros</h1>
                 </div>
-                <div class="story-toolbar hidden" id="story-admin-toolbar">
+                <!-- Solo visible para administrador autenticado -->
+                <div class="story-toolbar hidden" id="story-admin-toolbar" hidden>
                     <button class="btn-secondary" type="button" id="story-add-text-btn">+ Párrafo</button>
                     <label class="btn-secondary file-pill-btn">
                         + Imagen
